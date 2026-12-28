@@ -483,15 +483,43 @@
     updateNotifications(false);
   });
 
+  async function requestPushPermission() {
+    let granted = false;
+    if (window.OneSignalDeferred && window.ONESIGNAL_APP_ID) {
+      try {
+        await new Promise((resolve) => {
+          window.OneSignalDeferred.push(async (OneSignal) => {
+            try {
+              await OneSignal.Notifications.requestPermission();
+              if (state.user?.email && OneSignal.login) {
+                await OneSignal.login(normEmail(state.user.email));
+              }
+            } catch {}
+            resolve();
+          });
+          setTimeout(resolve, 4000);
+        });
+      } catch {}
+    }
+    if ("Notification" in window) {
+      if (Notification.permission === "default") {
+        try {
+          await Notification.requestPermission();
+        } catch {}
+      }
+      granted = Notification.permission === "granted";
+    }
+    return granted;
+  }
+
   $("#btn-enable-os-notif").addEventListener("click", async () => {
-    if (!("Notification" in window)) return;
-    await Notification.requestPermission();
+    await requestPushPermission();
     updateNotifications(false);
   });
 
   $("#btn-test-notif")?.addEventListener("click", async () => {
     if ("Notification" in window && Notification.permission === "default") {
-      await Notification.requestPermission();
+      await requestPushPermission();
       updateNotifications(false);
     }
     const ok = await sendOsNotification(
@@ -688,9 +716,7 @@
     $("#btn-notif-allow")?.addEventListener("click", async () => {
       localStorage.setItem(flagKey, "1");
       closeModal();
-      try {
-        await Notification.requestPermission();
-      } catch {}
+      await requestPushPermission();
       updateNotifications(false);
     });
 
@@ -710,6 +736,13 @@
       alert("Gagal memuat data: " + err.message);
     }
     updateSidebarUser();
+    if (window.OneSignalDeferred && state.user?.email) {
+      window.OneSignalDeferred.push(async (OneSignal) => {
+        try {
+          if (OneSignal.login) await OneSignal.login(normEmail(state.user.email));
+        } catch {}
+      });
+    }
     updateNotifications(true);
     startNotifPolling();
     setView("dashboard");
@@ -2348,7 +2381,10 @@
   // PWA Service Worker & Install Prompt
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+      // OneSignalSDKWorker.js otomatis meng-import sw.js sehingga offline cache & push tidak bentrok
+      navigator.serviceWorker.register("./OneSignalSDKWorker.js").catch(() => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
     });
     navigator.serviceWorker.addEventListener("message", (event) => {
       if (event.data && event.data.type === "OPEN_NOTIF" && state.user) {
