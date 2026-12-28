@@ -23,6 +23,7 @@
     rankPeriod: "all", // "all" | "month" | "week"
     rankType: "all", // "all" | "Tadarus" | "Murojaah"
     newsFilter: "Semua",
+    activeArticleId: null,
     deferredInstallPrompt: null
   };
 
@@ -506,8 +507,26 @@
   $("#btn-logout-mobile").addEventListener("click", logout);
 
   // Navigation
+  function formatIndoDate(dateStr) {
+    if (!dateStr) return "";
+    const d = new Date(dateStr + "T00:00:00");
+    if (Number.isNaN(d.getTime())) return dateStr;
+    return d.toLocaleDateString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric"
+    });
+  }
+
+  function articleReactionKey(kind) {
+    return `plenger_article_${kind}_` + normEmail(state.user?.email || "guest");
+  }
+
   function setView(view) {
     state.view = view;
+    if (view !== "news") state.activeArticleId = null;
+    if (view === "news") state.activeArticleId = null;
     $$(".nav-item, .mobile-nav-btn").forEach((el) => {
       el.classList.toggle("active", el.dataset.view === view);
     });
@@ -781,7 +800,7 @@
       <div class="quick-menu-grid">
         <button type="button" class="quick-menu-btn" id="dash-open-personal">
           <span class="quick-menu-icon">💼</span>
-          <span>Pribadi</span>
+          <span>Keuangan Pribadi</span>
         </button>
         <button type="button" class="quick-menu-btn" id="dash-open-quran">
           <span class="quick-menu-icon">📖</span>
@@ -1661,8 +1680,17 @@
     });
   }
 
-  // NEWS VIEW (Format Berita Artikel + Edit/Hapus khusus Admin, Ketua, Wakil Ketua, Randika)
+  // NEWS VIEW (Format Berita Artikel + Mode Baca Full Page seperti browser)
   function renderNews(el) {
+    if (state.activeArticleId) {
+      const found = state.data.news.find((x) => String(x.id) === String(state.activeArticleId));
+      if (found) {
+        renderFullArticle(el, found);
+        return;
+      }
+      state.activeArticleId = null;
+    }
+
     const filtered = state.data.news.filter(
       (n) => state.newsFilter === "Semua" || n.category === state.newsFilter
     );
@@ -1784,22 +1812,131 @@
   }
 
   function openNewsReader(n) {
+    state.view = "news";
+    state.activeArticleId = n.id;
+    $$(".nav-item, .mobile-nav-btn").forEach((el) => {
+      el.classList.toggle("active", el.dataset.view === "news");
+    });
+    $("#page-title").textContent = "Plenger News";
+    $("#page-subtitle").textContent = n.category || "Artikel Organisasi";
+    renderFullArticle($("#main-content"), n);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function renderFullArticle(el, n) {
+    const isEditor = canManageNews();
+    const likedSet = getIdSet(articleReactionKey("likes"));
+    const savedSet = getIdSet(articleReactionKey("saves"));
+    const idKey = String(n.id);
+    const isLiked = likedSet.has(idKey);
+    const isSaved = savedSet.has(idKey);
+
     const paragraphs = String(n.content || "")
       .split(/\n{2,}/)
       .map((p) => `<p>${esc(p)}</p>`)
       .join("");
-    openModal(
-      n.title,
-      `
-      ${isSafeUrl(n.cover_url) ? `<img class="article-reader-cover" src="${esc(n.cover_url)}" alt="${esc(n.title)}" />` : ""}
-      <div style="margin-bottom:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-        <span class="badge badge-info">${esc(n.category)}</span>
-        <small style="color:var(--text-muted)">Oleh <strong>${esc(n.author)}</strong> • ${esc(n.published_at)} • ${estimateReadTime(n.content)}</small>
-      </div>
-      ${n.subtitle ? `<p style="font-size:1rem; font-weight:600; color:var(--accent); margin-bottom:14px;">${esc(n.subtitle)}</p>` : ""}
-      <div class="article-reader-content">${paragraphs || esc(n.content)}</div>
-      `
-    );
+
+    const coverSrc = isSafeUrl(n.cover_url) ? n.cover_url : "./icon-512.png";
+
+    el.innerHTML = `
+      <article class="news-full-page">
+        <div class="news-full-top">
+          <button id="btn-back-news" type="button" class="btn btn-secondary btn-sm">← Kembali ke Berita</button>
+          ${isEditor ? `
+            <div style="display:flex; gap:8px;">
+              <button id="btn-reader-edit" type="button" class="btn btn-secondary btn-sm">Edit Artikel</button>
+              <button id="btn-reader-del" type="button" class="btn btn-danger btn-sm">Hapus</button>
+            </div>
+          ` : ""}
+        </div>
+
+        <nav class="news-breadcrumb">
+          <strong>Plenger News</strong> &rsaquo; ${esc(n.category)}
+        </nav>
+
+        <h1 class="news-headline">${esc(n.title)}</h1>
+
+        <div class="news-byline">
+          ${esc(n.author)} - <span class="brand-tag">Plenger News</span>
+        </div>
+        <div class="news-dateline">
+          ${esc(formatIndoDate(n.published_at))} • ${estimateReadTime(n.content)}
+        </div>
+
+        <div class="news-action-bar">
+          <button id="btn-article-like" type="button" class="news-action-btn ${isLiked ? "active" : ""}">
+            ${isLiked ? "👍 Disukai" : "👍 Suka"}
+          </button>
+          <button id="btn-article-share" type="button" class="news-action-btn">
+            ↗️ Bagikan
+          </button>
+          <button id="btn-article-save" type="button" class="news-action-btn ${isSaved ? "active" : ""}">
+            ${isSaved ? "🔖 Tersimpan" : "🔖 Simpan"}
+          </button>
+        </div>
+
+        <figure class="news-full-figure">
+          <img class="news-full-cover" src="${esc(coverSrc)}" alt="${esc(n.title)}" />
+          ${n.subtitle ? `<figcaption class="news-full-caption">${esc(n.subtitle)}</figcaption>` : ""}
+        </figure>
+
+        <div class="news-full-body">
+          ${paragraphs || `<p>${esc(n.content)}</p>`}
+        </div>
+      </article>
+    `;
+
+    $("#btn-back-news")?.addEventListener("click", () => {
+      state.activeArticleId = null;
+      $("#page-title").textContent = "Berita Organisasi";
+      $("#page-subtitle").textContent = "Pengumuman, laporan, dan info terbaru";
+      renderNews(el);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    $("#btn-reader-edit")?.addEventListener("click", () => openNewsModal(n));
+    $("#btn-reader-del")?.addEventListener("click", async () => {
+      if (!canManageNews()) return;
+      if (confirm("Hapus artikel berita ini?")) {
+        await PlengerDB.deleteNews(n.id);
+        state.activeArticleId = null;
+        await refreshData();
+        updateNotifications(false);
+        renderNews(el);
+      }
+    });
+
+    $("#btn-article-like")?.addEventListener("click", () => {
+      const s = getIdSet(articleReactionKey("likes"));
+      if (s.has(idKey)) s.delete(idKey);
+      else s.add(idKey);
+      saveIdSet(articleReactionKey("likes"), s);
+      renderFullArticle(el, n);
+    });
+
+    $("#btn-article-save")?.addEventListener("click", () => {
+      const s = getIdSet(articleReactionKey("saves"));
+      if (s.has(idKey)) s.delete(idKey);
+      else s.add(idKey);
+      saveIdSet(articleReactionKey("saves"), s);
+      renderFullArticle(el, n);
+    });
+
+    $("#btn-article-share")?.addEventListener("click", async () => {
+      const shareText = `${n.title}\n\nBaca selengkapnya di Plenger Society:\n${location.origin}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: n.title, text: n.subtitle || n.title, url: location.origin });
+          return;
+        } catch {}
+      }
+      try {
+        await navigator.clipboard.writeText(shareText);
+        showToast("📋 Tautan berita disalin ke clipboard!");
+      } catch {
+        alert(shareText);
+      }
+    });
   }
 
   function openNewsModal(article = null) {
