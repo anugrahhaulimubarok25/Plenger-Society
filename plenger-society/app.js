@@ -735,7 +735,23 @@
     el.innerHTML = `
       ${missingTablesBanner()}
 
-      <!-- 1. Top Peringkat Tadarus & Murojaah (Paling Atas) -->
+      <!-- 1. Menu Cepat (Paling Atas: Keuangan Pribadi, Al-Qur'an, Berita) -->
+      <div class="quick-menu-grid">
+        <button type="button" class="quick-menu-btn" id="dash-open-personal">
+          <span class="quick-menu-icon">💼</span>
+          <span>Keuangan Pribadi</span>
+        </button>
+        <button type="button" class="quick-menu-btn" id="dash-open-quran">
+          <span class="quick-menu-icon">📖</span>
+          <span>Al-Qur'an</span>
+        </button>
+        <button type="button" class="quick-menu-btn" id="dash-open-news">
+          <span class="quick-menu-icon">📰</span>
+          <span>Berita</span>
+        </button>
+      </div>
+
+      <!-- 2. Top Peringkat Tadarus & Murojaah -->
       <div class="card" style="margin-bottom:16px;">
         <div class="section-header">
           <h3>🏆 Top 3 Tadarus &amp; Murojaah</h3>
@@ -796,23 +812,7 @@
         </div>
       </div>
 
-      <!-- 3. Menu Cepat (Pindahan dari menu bar bawah: Pribadi, Al-Qur'an, Berita) -->
-      <div class="quick-menu-grid">
-        <button type="button" class="quick-menu-btn" id="dash-open-personal">
-          <span class="quick-menu-icon">💼</span>
-          <span>Keuangan Pribadi</span>
-        </button>
-        <button type="button" class="quick-menu-btn" id="dash-open-quran">
-          <span class="quick-menu-icon">📖</span>
-          <span>Al-Qur'an</span>
-        </button>
-        <button type="button" class="quick-menu-btn" id="dash-open-news">
-          <span class="quick-menu-icon">📰</span>
-          <span>Berita</span>
-        </button>
-      </div>
-
-      <!-- 4. Saldo Kas Plenger & Saldo Pribadi (Kiri & Kanan) -->
+      <!-- 3. Saldo Kas Plenger & Saldo Pribadi (Kiri & Kanan) -->
       <div class="pair-grid">
         <div class="card stat-card" style="cursor:pointer;" id="dash-card-kas">
           <span class="stat-label">Saldo Kas Plenger</span>
@@ -826,7 +826,7 @@
         </div>
       </div>
 
-      <!-- 5. Tadarus & Murojaah Saya (Kiri & Kanan) -->
+      <!-- 4. Tadarus & Murojaah Saya (Kiri & Kanan) -->
       <div class="pair-grid">
         <div class="card stat-card" style="cursor:pointer;" id="dash-card-tadarus">
           <span class="stat-label">📖 Tadarus Saya</span>
