@@ -1,4 +1,4 @@
-const CACHE_NAME = "plenger-society-v8";
+const CACHE_NAME = "plenger-society-v9";
 const ASSETS = [
   "./",
   "./index.html",
@@ -31,5 +31,27 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
     fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
+
+// Klik popup notifikasi di Android / Desktop membuka kembali aplikasi Plenger Society
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || "./index.html";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.postMessage({
+            type: "OPEN_NOTIF",
+            targetView: (event.notification.data && event.notification.data.view) || "dashboard"
+          });
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+    })
   );
 });

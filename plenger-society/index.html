@@ -95,9 +95,12 @@
 
     <div class="main-area">
       <header class="topbar">
-        <div class="topbar-title">
-          <h2 id="page-title">Beranda</h2>
-          <p id="page-subtitle">Ringkasan aktivitas Plenger Society</p>
+        <div class="topbar-left">
+          <button id="btn-back-global" class="btn btn-secondary btn-sm back-btn hidden" type="button" aria-label="Kembali" title="Kembali">←</button>
+          <div class="topbar-title">
+            <h2 id="page-title">Beranda</h2>
+            <p id="page-subtitle">Ringkasan aktivitas Plenger Society</p>
+          </div>
         </div>
         <div class="topbar-actions">
           <button id="btn-notif" class="btn btn-secondary btn-sm notif-btn" type="button" title="Notifikasi Berita & Agenda">
@@ -110,7 +113,8 @@
             </div>
             <div id="notif-list" class="notif-panel-list"></div>
             <div class="notif-panel-footer">
-              <button id="btn-enable-os-notif" class="btn btn-primary btn-sm btn-block" type="button">🔔 Aktifkan Notif Perangkat</button>
+              <button id="btn-enable-os-notif" class="btn btn-primary btn-sm" style="flex:1;" type="button">🔔 Aktifkan Notif</button>
+              <button id="btn-test-notif" class="btn btn-secondary btn-sm" type="button" title="Tes popup notifikasi di perangkat">🧪 Tes</button>
             </div>
           </div>
           <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" type="button">📲 Install</button>

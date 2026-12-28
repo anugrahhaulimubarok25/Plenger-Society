@@ -24,6 +24,7 @@
     rankType: "all", // "all" | "Tadarus" | "Murojaah"
     newsFilter: "Semua",
     activeArticleId: null,
+    historyStack: [],
     deferredInstallPrompt: null
   };
 
@@ -272,11 +273,33 @@
     updateNotifications(false);
   }
 
-  function sendOsNotification(title, body) {
-    if (!("Notification" in window) || Notification.permission !== "granted") return;
+  async function sendOsNotification(title, body, targetView = "dashboard") {
+    if (!("Notification" in window) || Notification.permission !== "granted") return false;
+    const options = {
+      body,
+      icon: "./icon-192.png",
+      badge: "./icon-192.png",
+      vibrate: [150, 80, 150],
+      tag: "plenger-" + targetView + "-" + Date.now(),
+      renotify: true,
+      data: { view: targetView, url: "./index.html" }
+    };
+    // Wajib lewat Service Worker agar popup notifikasi asli bekerja di Android Chrome / Web APK!
+    if ("serviceWorker" in navigator) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg && reg.showNotification) {
+          await reg.showNotification(title, options);
+          return true;
+        }
+      } catch {}
+    }
     try {
-      new Notification(title, { body, icon: "./icon-192.png" });
-    } catch {}
+      new Notification(title, options);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function updateNotifications(showAlerts = false) {
@@ -304,7 +327,11 @@
           () => openNotificationItem(item),
           () => dismissNotification(item.key)
         );
-        sendOsNotification(`Plenger Society — ${label}`, item.title);
+        sendOsNotification(
+          `Plenger Society — ${label}`,
+          item.title,
+          item.type === "news" ? "news" : "events"
+        );
       });
       fresh.forEach((x) => lastNotifiedIds.add(x.key));
     }
@@ -347,16 +374,16 @@
     const osBtn = $("#btn-enable-os-notif");
     if (osBtn) {
       if (!("Notification" in window)) {
-        osBtn.textContent = "Notifikasi perangkat tidak didukung";
+        osBtn.textContent = "Notif tidak didukung";
         osBtn.disabled = true;
       } else if (Notification.permission === "granted") {
-        osBtn.textContent = "✅ Notifikasi Perangkat Aktif";
+        osBtn.textContent = "✅ Notif Aktif";
         osBtn.disabled = true;
       } else if (Notification.permission === "denied") {
-        osBtn.textContent = "Notifikasi diblokir di browser";
+        osBtn.textContent = "Notif Diblokir";
         osBtn.disabled = true;
       } else {
-        osBtn.textContent = "🔔 Aktifkan Notif Perangkat";
+        osBtn.textContent = "🔔 Aktifkan Notif";
         osBtn.disabled = false;
       }
     }
@@ -462,6 +489,24 @@
     updateNotifications(false);
   });
 
+  $("#btn-test-notif")?.addEventListener("click", async () => {
+    if ("Notification" in window && Notification.permission === "default") {
+      await Notification.requestPermission();
+      updateNotifications(false);
+    }
+    const ok = await sendOsNotification(
+      "Plenger Society — Tes Notifikasi",
+      "Popup notifikasi di perangkat Anda sudah aktif dan berfungsi!",
+      "dashboard"
+    );
+    showToast(
+      ok
+        ? "🔔 Popup notifikasi tes dikirim ke perangkat Anda!"
+        : "🔔 Izin notifikasi belum aktif — izinkan di pengaturan browser HP Anda.",
+      () => $("#notif-panel")?.classList.add("hidden")
+    );
+  });
+
   // Auth UI
   function showAuthError(msg) {
     const box = $("#auth-error");
@@ -523,10 +568,52 @@
     return `plenger_article_${kind}_` + normEmail(state.user?.email || "guest");
   }
 
-  function setView(view) {
+  function updateBackButton() {
+    const btn = $("#btn-back-global");
+    if (!btn) return;
+    const show = state.view !== "dashboard" || !!state.activeArticleId;
+    btn.classList.toggle("hidden", !show);
+  }
+
+  function goBack() {
+    if (state.activeArticleId) {
+      state.activeArticleId = null;
+      $("#page-title").textContent = "Berita Organisasi";
+      $("#page-subtitle").textContent = "Pengumuman, laporan, dan info terbaru";
+      updateBackButton();
+      renderNews($("#main-content"));
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const prev = state.historyStack.pop();
+    setView(prev || "dashboard", { fromBack: true });
+  }
+
+  $("#btn-back-global")?.addEventListener("click", goBack);
+
+  window.addEventListener("popstate", () => {
+    if (!state.user) return;
+    if (state.activeArticleId || state.view !== "dashboard") {
+      goBack();
+    }
+  });
+
+  function setView(view, opts = {}) {
+    const prevView = state.view;
+    if (!opts.fromBack && prevView && prevView !== view) {
+      if (state.historyStack[state.historyStack.length - 1] !== prevView) {
+        state.historyStack.push(prevView);
+        if (state.historyStack.length > 20) state.historyStack.shift();
+      }
+      try {
+        window.history.pushState({ view }, "");
+      } catch {}
+    }
     state.view = view;
-    if (view !== "news") state.activeArticleId = null;
-    if (view === "news") state.activeArticleId = null;
+    state.activeArticleId = null;
+    if (view === "dashboard" && opts.fromBack) {
+      state.historyStack = [];
+    }
     $$(".nav-item, .mobile-nav-btn").forEach((el) => {
       el.classList.toggle("active", el.dataset.view === view);
     });
@@ -543,7 +630,9 @@
     const [t, sub] = titles[view] || ["Plenger Society", ""];
     $("#page-title").textContent = t;
     $("#page-subtitle").textContent = sub;
+    updateBackButton();
     renderCurrentView();
+    window.scrollTo({ top: 0, behavior: "instant" });
   }
 
   $$(".nav-item, .mobile-nav-btn").forEach((btn) => {
@@ -1814,11 +1903,15 @@
   function openNewsReader(n) {
     state.view = "news";
     state.activeArticleId = n.id;
+    try {
+      window.history.pushState({ view: "news", article: n.id }, "");
+    } catch {}
     $$(".nav-item, .mobile-nav-btn").forEach((el) => {
       el.classList.toggle("active", el.dataset.view === "news");
     });
     $("#page-title").textContent = "Plenger News";
     $("#page-subtitle").textContent = n.category || "Artikel Organisasi";
+    updateBackButton();
     renderFullArticle($("#main-content"), n);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -2256,6 +2349,11 @@
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
       navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "OPEN_NOTIF" && state.user) {
+        setView(event.data.targetView || "dashboard");
+      }
     });
   }
 
