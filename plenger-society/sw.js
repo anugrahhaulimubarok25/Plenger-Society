@@ -1,4 +1,4 @@
-const CACHE_NAME = "plenger-society-v2";
+const CACHE_NAME = "plenger-society-v3";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,7 +7,8 @@ const ASSETS = [
   "./db.js",
   "./app.js",
   "./manifest.json",
-  "./icon.svg"
+  "./icon-192.png",
+  "./icon-512.png"
 ];
 
 self.addEventListener("install", (event) => {
