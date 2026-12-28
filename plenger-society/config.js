@@ -7,7 +7,7 @@
 
 window.PLENGER_CONFIG = {
   APP_NAME: "Plenger Society",
-  USE_SUPABASE: false,
-  SUPABASE_URL: "",      // Contoh: "https://xyzcompany.supabase.co"
-  SUPABASE_ANON_KEY: ""  // Contoh: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  USE_SUPABASE: true,
+  SUPABASE_URL: "https://doybhsgcxwlsousoasui.supabase.co",      
+  SUPABASE_ANON_KEY: "sb_publishable_l5F3hBqBZKvqjwjJmr5bKQ_h1zeYRDs"  
 };
