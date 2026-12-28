@@ -404,6 +404,22 @@
     }
   }
 
+  async function broadcastPushNotification(title, message) {
+    try {
+      await fetch("./api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          message,
+          url: location.origin
+        })
+      });
+    } catch {
+      // Abaikan jika offline atau env Vercel belum diisi
+    }
+  }
+
   function startNotifPolling() {
     if (notifTimer) clearInterval(notifTimer);
     notifTimer = setInterval(async () => {
@@ -2163,8 +2179,12 @@
         published_at: article?.published_at || todayStr()
       };
       try {
-        if (isEdit) await PlengerDB.updateNews(article.id, payload);
-        else await PlengerDB.addNews(payload);
+        if (isEdit) {
+          await PlengerDB.updateNews(article.id, payload);
+        } else {
+          await PlengerDB.addNews(payload);
+          broadcastPushNotification("Berita Baru — Plenger Society", payload.title);
+        }
         closeModal();
         await refreshData();
         updateNotifications(false);
@@ -2282,8 +2302,15 @@
         description: $("#ef-desc").value.trim()
       };
       try {
-        if (isEdit) await PlengerDB.updateEvent(evt.id, payload);
-        else await PlengerDB.addEvent(payload);
+        if (isEdit) {
+          await PlengerDB.updateEvent(evt.id, payload);
+        } else {
+          await PlengerDB.addEvent(payload);
+          broadcastPushNotification(
+            "Agenda Baru — Plenger Society",
+            `${payload.title} (${payload.event_date})`
+          );
+        }
         closeModal();
         await refreshData();
         updateNotifications(false);
