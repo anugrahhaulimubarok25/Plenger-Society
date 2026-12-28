@@ -10,7 +10,11 @@ Aplikasi web keanggotaan (PWA / Web APK) resmi untuk **25 anggota Plenger Societ
 - **Tadarus & Murojaah Al-Qur'an + Peringkat**:
   - Catat & kelola riwayat tadarus/murojaah pribadi (jumlah halaman, surat/juz, catatan privat).
   - **Peringkat Anggota** terbanyak (Semua Waktu / Bulan Ini / 7 Hari Terakhir; Gabungan / Tadarus / Murojaah) yang dapat dilihat oleh seluruh anggota.
-- **Berita Organisasi, Agenda & Event (RSVP), Kartu Anggota Digital (E-Card), Dark Mode, & Install Web APK**.
+- **Berita & Artikel Organisasi**: Format artikel editorial (artikel utama, ringkasan, estimasi waktu baca, gambar sampul opsional). Hak edit/tulis/hapus khusus **Admin**, **Ketua Angkatan**, **Wakil Ketua Angkatan**, dan **Randika Surya Wijaya (`Editor Berita`)**.
+- **Notifikasi Masuk**: Lonceng notifikasi + badge jumlah belum dibaca + toast pop-up + opsi notifikasi perangkat apabila ada **berita** atau **agenda baru**.
+- **Tema Sesuai Icon Aplikasi**: Obsidian Black, Crimson Red, Metallic Silver, & Warm Amber (dengan tombol toggle mode Terang).
+- **Menu Download Web APK di Halaman Login**: Menonjol namun tetap menjaga fokus utama pada form login.
+- **Agenda & Event (RSVP), Kartu Anggota Digital (E-Card), & Install Web APK**.
 
 ## Cara Update Database Supabase
 1. Buka **SQL Editor** di dashboard Supabase.

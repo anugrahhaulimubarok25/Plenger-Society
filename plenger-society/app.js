@@ -79,8 +79,201 @@
     return state.user?.jabatan === "Bendahara" || state.user?.role === "Bendahara";
   }
 
+  // Berita Organisasi: Admin, Ketua Angkatan, Wakil Ketua Angkatan, dan Randika Surya Wijaya (Editor Berita)
   function canManageNews() {
-    return isAdmin() || canManageFinance();
+    if (!state.user) return false;
+    return (
+      state.user.role === "Admin" ||
+      state.user.role === "Editor Berita" ||
+      state.user.jabatan === "Ketua Angkatan" ||
+      state.user.jabatan === "Wakil Ketua Angkatan" ||
+      normEmail(state.user.email) === "randikasuryawijaya25@tahfizhdulido.com"
+    );
+  }
+
+  function canManageEvents() {
+    if (!state.user) return false;
+    return (
+      state.user.role === "Admin" ||
+      state.user.role === "Bendahara" ||
+      state.user.jabatan === "Ketua Angkatan" ||
+      state.user.jabatan === "Wakil Ketua Angkatan" ||
+      state.user.jabatan === "Bendahara"
+    );
+  }
+
+  function estimateReadTime(text) {
+    const words = String(text || "").trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.ceil(words / 180)) + " menit baca";
+  }
+
+  function isSafeUrl(url) {
+    const s = String(url || "").trim();
+    return s.startsWith("https://") || s.startsWith("http://");
+  }
+
+  // Notification helpers (berita & agenda baru)
+  let notifTimer = null;
+  let lastNotifiedIds = new Set();
+
+  function seenKey() {
+    return "plenger_seen_notifs_" + normEmail(state.user?.email || "guest");
+  }
+
+  function getSeenIds() {
+    try {
+      return new Set(JSON.parse(localStorage.getItem(seenKey()) || "[]"));
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveSeenIds(set) {
+    localStorage.setItem(seenKey(), JSON.stringify(Array.from(set)));
+  }
+
+  function buildNotifications() {
+    const items = [];
+    for (const n of state.data.news || []) {
+      items.push({
+        key: "news:" + n.id,
+        type: "news",
+        id: n.id,
+        title: n.title,
+        meta: `📰 Berita • ${n.published_at || ""}`,
+        date: n.published_at || "",
+        created: n.created_at || n.published_at || ""
+      });
+    }
+    for (const ev of state.data.events || []) {
+      items.push({
+        key: "event:" + ev.id,
+        type: "event",
+        id: ev.id,
+        title: ev.title,
+        meta: `📅 Agenda • ${ev.event_date || ""}`,
+        date: ev.event_date || "",
+        created: ev.created_at || ev.event_date || ""
+      });
+    }
+    items.sort((a, b) => String(b.created).localeCompare(String(a.created)));
+    return items;
+  }
+
+  function showToast(text, onClick) {
+    const container = $("#toast-container");
+    if (!container) return;
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = `<span>${esc(text)}</span><span style="opacity:0.7;">✕</span>`;
+    t.addEventListener("click", () => {
+      t.remove();
+      if (onClick) onClick();
+    });
+    container.appendChild(t);
+    setTimeout(() => t.remove(), 6000);
+  }
+
+  function sendOsNotification(title, body) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    try {
+      new Notification(title, { body, icon: "./icon-192.png" });
+    } catch {}
+  }
+
+  function updateNotifications(showAlerts = false) {
+    const badge = $("#notif-badge");
+    const listEl = $("#notif-list");
+    if (!badge || !listEl || !state.user) return;
+
+    const all = buildNotifications();
+    const seen = getSeenIds();
+    const unread = all.filter((x) => !seen.has(x.key));
+
+    if (unread.length > 0) {
+      badge.textContent = unread.length > 99 ? "99+" : String(unread.length);
+      badge.classList.remove("hidden");
+    } else {
+      badge.classList.add("hidden");
+    }
+
+    if (showAlerts && unread.length > 0) {
+      const fresh = unread.filter((x) => !lastNotifiedIds.has(x.key));
+      fresh.slice(0, 2).forEach((item) => {
+        const label = item.type === "news" ? "Berita Baru" : "Agenda Baru";
+        showToast(`🔔 ${label}: ${item.title}`, () => openNotificationItem(item));
+        sendOsNotification(`Plenger Society — ${label}`, item.title);
+      });
+      fresh.forEach((x) => lastNotifiedIds.add(x.key));
+    }
+
+    if (!all.length) {
+      listEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Belum ada berita atau agenda.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = all.slice(0, 20).map((item) => {
+      const isUnread = !seen.has(item.key);
+      return `
+        <button type="button" class="notif-item ${isUnread ? "unread" : ""}" data-nkey="${esc(item.key)}">
+          <span class="notif-dot" style="opacity:${isUnread ? 1 : 0};"></span>
+          <div style="min-width:0;">
+            <strong style="display:block; font-size:0.86rem; line-height:1.3;">${esc(item.title)}</strong>
+            <small style="color:var(--text-muted); font-size:0.76rem;">${esc(item.meta)}</small>
+          </div>
+        </button>
+      `;
+    }).join("");
+
+    listEl.querySelectorAll(".notif-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = all.find((x) => x.key === btn.dataset.nkey);
+        if (item) openNotificationItem(item);
+      });
+    });
+
+    const osBtn = $("#btn-enable-os-notif");
+    if (osBtn) {
+      if (!("Notification" in window)) {
+        osBtn.textContent = "Notifikasi perangkat tidak didukung";
+        osBtn.disabled = true;
+      } else if (Notification.permission === "granted") {
+        osBtn.textContent = "✅ Notifikasi Perangkat Aktif";
+        osBtn.disabled = true;
+      } else if (Notification.permission === "denied") {
+        osBtn.textContent = "Notifikasi diblokir di browser";
+        osBtn.disabled = true;
+      } else {
+        osBtn.textContent = "🔔 Aktifkan Notif Perangkat";
+        osBtn.disabled = false;
+      }
+    }
+  }
+
+  function openNotificationItem(item) {
+    const seen = getSeenIds();
+    seen.add(item.key);
+    saveSeenIds(seen);
+    $("#notif-panel")?.classList.add("hidden");
+    updateNotifications(false);
+    if (item.type === "news") {
+      setView("news");
+      const n = state.data.news.find((x) => String(x.id) === String(item.id));
+      if (n) openNewsReader(n);
+    } else {
+      setView("events");
+    }
+  }
+
+  function startNotifPolling() {
+    if (notifTimer) clearInterval(notifTimer);
+    notifTimer = setInterval(async () => {
+      if (!state.user) return;
+      try {
+        await refreshData();
+        updateNotifications(true);
+      } catch {}
+    }, 60000);
   }
 
   function myQuranLogs() {
@@ -105,22 +298,57 @@
     if (e.target === $("#modal-backdrop")) closeModal();
   });
 
-  // Theme
+  // Theme (Default: Obsidian Crimson matching app icon)
+  function updateThemeButton() {
+    const isLight = document.body.classList.contains("light");
+    const btn = $("#btn-theme");
+    if (btn) btn.textContent = isLight ? "🌙 Gelap" : "☀️ Terang";
+  }
+
   function initTheme() {
-    const saved = localStorage.getItem("plenger_theme");
-    if (saved === "dark") document.body.classList.add("dark");
+    const saved = localStorage.getItem("plenger_theme_v2");
+    if (saved === "light") document.body.classList.add("light");
+    updateThemeButton();
   }
 
   function toggleTheme() {
-    document.body.classList.toggle("dark");
+    document.body.classList.toggle("light");
     localStorage.setItem(
-      "plenger_theme",
-      document.body.classList.contains("dark") ? "dark" : "light"
+      "plenger_theme_v2",
+      document.body.classList.contains("light") ? "light" : "dark"
     );
+    updateThemeButton();
   }
 
   $("#btn-theme").addEventListener("click", toggleTheme);
   $("#btn-theme-mobile").addEventListener("click", toggleTheme);
+
+  // Notification Bell Events
+  $("#btn-notif").addEventListener("click", (e) => {
+    e.stopPropagation();
+    $("#notif-panel").classList.toggle("hidden");
+  });
+
+  document.addEventListener("click", (e) => {
+    const panel = $("#notif-panel");
+    const btn = $("#btn-notif");
+    if (panel && !panel.classList.contains("hidden") && !panel.contains(e.target) && !btn.contains(e.target)) {
+      panel.classList.add("hidden");
+    }
+  });
+
+  $("#btn-notif-read-all").addEventListener("click", () => {
+    const seen = getSeenIds();
+    for (const item of buildNotifications()) seen.add(item.key);
+    saveSeenIds(seen);
+    updateNotifications(false);
+  });
+
+  $("#btn-enable-os-notif").addEventListener("click", async () => {
+    if (!("Notification" in window)) return;
+    await Notification.requestPermission();
+    updateNotifications(false);
+  });
 
   // Auth UI
   function showAuthError(msg) {
@@ -153,9 +381,12 @@
   });
 
   function logout() {
+    if (notifTimer) clearInterval(notifTimer);
+    lastNotifiedIds = new Set();
     PlengerDB.setSession(null);
     state.user = null;
     $("#login-password").value = "";
+    $("#notif-panel")?.classList.add("hidden");
     $("#app-shell").classList.add("hidden");
     $("#auth-screen").classList.remove("hidden");
   }
@@ -205,7 +436,12 @@
   function updateSidebarUser() {
     $("#sidebar-avatar").textContent = initials(state.user.name);
     $("#sidebar-name").textContent = state.user.name;
-    const roleTag = state.user.role === "Admin" ? " • Admin Web" : "";
+    const roleTag =
+      state.user.role === "Admin"
+        ? " • Admin Web"
+        : state.user.role === "Editor Berita"
+        ? " • Editor Berita"
+        : "";
     $("#sidebar-role").textContent = `${state.user.jabatan}${roleTag}`;
   }
 
@@ -219,6 +455,8 @@
       alert("Gagal memuat data: " + err.message);
     }
     updateSidebarUser();
+    updateNotifications(true);
+    startNotifPolling();
     setView("dashboard");
   }
 
@@ -433,6 +671,7 @@
           <option value="Ketua Angkatan" ${state.memberFilter === "Ketua Angkatan" ? "selected" : ""}>Ketua Angkatan</option>
           <option value="Wakil Ketua Angkatan" ${state.memberFilter === "Wakil Ketua Angkatan" ? "selected" : ""}>Wakil Ketua Angkatan</option>
           <option value="Bendahara" ${state.memberFilter === "Bendahara" ? "selected" : ""}>Bendahara</option>
+          <option value="Editor Berita" ${state.memberFilter === "Editor Berita" ? "selected" : ""}>Editor Berita</option>
           <option value="Admin" ${state.memberFilter === "Admin" ? "selected" : ""}>Akses Admin Web</option>
           <option value="Lunas" ${state.memberFilter === "Lunas" ? "selected" : ""}>Iuran Lunas</option>
           <option value="Belum Lunas" ${state.memberFilter === "Belum Lunas" ? "selected" : ""}>Belum Lunas</option>
@@ -450,7 +689,7 @@
               </div>
             </div>
             <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <span class="badge ${m.role === "Admin" ? "badge-danger" : m.role === "Bendahara" ? "badge-warning" : "badge-success"}">
+              <span class="badge ${m.role === "Admin" ? "badge-danger" : m.role === "Bendahara" || m.role === "Editor Berita" ? "badge-warning" : "badge-success"}">
                 Akses: ${esc(m.role)}
               </span>
               <span class="badge ${m.dues_status === "Lunas" ? "badge-info" : "badge-warning"}">
@@ -530,6 +769,7 @@
             <label>Akses Web</label>
             <select id="mf-role" class="form-control">
               <option value="Anggota" ${(member?.role || "Anggota") === "Anggota" ? "selected" : ""}>Anggota</option>
+              <option value="Editor Berita" ${member?.role === "Editor Berita" ? "selected" : ""}>Editor Berita</option>
               <option value="Bendahara" ${member?.role === "Bendahara" ? "selected" : ""}>Bendahara</option>
               <option value="Admin" ${member?.role === "Admin" ? "selected" : ""}>Admin</option>
             </select>
@@ -570,7 +810,7 @@
         email: normEmail($("#mf-email").value),
         jabatan,
         role,
-        division: role === "Admin" ? "Admin Web" : jabatan,
+        division: role === "Admin" ? "Admin Web" : role === "Editor Berita" ? "Tim Redaksi" : jabatan,
         phone: $("#mf-phone").value.trim(),
         dues_status: $("#mf-dues").value,
         status: $("#mf-status").value
@@ -1212,119 +1452,211 @@
     });
   }
 
-  // NEWS VIEW
+  // NEWS VIEW (Format Berita Artikel + Edit/Hapus khusus Admin, Ketua, Wakil Ketua, Randika)
   function renderNews(el) {
     const filtered = state.data.news.filter(
       (n) => state.newsFilter === "Semua" || n.category === state.newsFilter
     );
+    const isEditor = canManageNews();
+    const hero = filtered[0] || null;
+    const rest = filtered.slice(1);
 
     el.innerHTML = `
       <div class="section-header">
-        <h3>Berita &amp; Pengumuman (${filtered.length})</h3>
-        ${canManageNews() ? `<button id="btn-add-news" class="btn btn-primary btn-sm">+ Tulis Berita</button>` : ""}
+        <div>
+          <h3>Berita &amp; Artikel Organisasi (${filtered.length})</h3>
+          <small style="color:var(--text-muted);">
+            Tim Redaksi: Admin, Ketua Angkatan, Wakil Ketua Angkatan, &amp; Randika Surya Wijaya
+          </small>
+        </div>
+        ${isEditor ? `<button id="btn-add-news" class="btn btn-primary btn-sm">+ Tulis Artikel</button>` : ""}
       </div>
 
       <div class="toolbar">
-        <select id="news-filter" class="form-control" style="max-width:220px;">
+        <select id="news-filter" class="form-control" style="max-width:240px;">
           <option value="Semua" ${state.newsFilter === "Semua" ? "selected" : ""}>Semua Kategori</option>
           <option value="Pengumuman" ${state.newsFilter === "Pengumuman" ? "selected" : ""}>Pengumuman</option>
           <option value="Kegiatan" ${state.newsFilter === "Kegiatan" ? "selected" : ""}>Kegiatan</option>
           <option value="Laporan" ${state.newsFilter === "Laporan" ? "selected" : ""}>Laporan</option>
+          <option value="Artikel" ${state.newsFilter === "Artikel" ? "selected" : ""}>Artikel</option>
         </select>
       </div>
 
-      <div class="news-grid">
-        ${filtered.length ? filtered.map((n) => `
-          <article class="card news-card">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <span class="badge badge-info">${esc(n.category)}</span>
-              <small style="color:var(--text-muted)">${n.pinned ? "📌 Disematkan • " : ""}${esc(n.published_at)}</small>
+      ${!filtered.length ? `<div class="card"><p style="color:var(--text-muted); text-align:center;">Belum ada berita atau artikel di kategori ini.</p></div>` : ""}
+
+      ${hero ? `
+        <article class="card article-hero">
+          <div class="article-hero-cover">
+            ${isSafeUrl(hero.cover_url)
+              ? `<img src="${esc(hero.cover_url)}" alt="${esc(hero.title)}" />`
+              : `<img src="./icon-512.png" alt="Plenger Society" style="opacity:0.9;" />`}
+          </div>
+          <div class="article-hero-body">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <span class="badge badge-danger">${hero.pinned ? "📌 Disematkan" : "🔥 Berita Utama"}</span>
+              <span class="badge badge-info">${esc(hero.category)}</span>
+              <small style="color:var(--text-muted);">${estimateReadTime(hero.content)}</small>
             </div>
-            <h3>${esc(n.title)}</h3>
-            <p class="news-excerpt">${esc(n.content)}</p>
-            <div style="margin-top:auto; display:flex; justify-content:space-between; align-items:center; padding-top:10px; border-top:1px solid var(--border);">
-              <small style="color:var(--text-muted);">Oleh ${esc(n.author)}</small>
-              <div style="display:flex; gap:6px;">
-                <button class="btn btn-secondary btn-sm btn-read-news" data-id="${esc(n.id)}">Baca</button>
-                ${canManageNews() ? `<button class="btn btn-danger btn-sm btn-del-news" data-id="${esc(n.id)}">Hapus</button>` : ""}
+            <h2>${esc(hero.title)}</h2>
+            <p class="article-subtitle">${esc(hero.subtitle || hero.content)}</p>
+            <small style="color:var(--text-muted);">Oleh <strong>${esc(hero.author)}</strong> • ${esc(hero.published_at)}</small>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">
+              <button class="btn btn-primary btn-sm btn-read-news" data-id="${esc(hero.id)}">Baca Artikel</button>
+              ${isEditor ? `
+                <button class="btn btn-secondary btn-sm btn-edit-news" data-id="${esc(hero.id)}">Edit</button>
+                <button class="btn btn-danger btn-sm btn-del-news" data-id="${esc(hero.id)}">Hapus</button>
+              ` : ""}
+            </div>
+          </div>
+        </article>
+      ` : ""}
+
+      ${rest.length ? `
+        <div class="article-grid">
+          ${rest.map((n) => `
+            <article class="card article-card">
+              <div class="article-thumb">
+                ${isSafeUrl(n.cover_url)
+                  ? `<img src="${esc(n.cover_url)}" alt="${esc(n.title)}" />`
+                  : `<span>📰</span>`}
               </div>
-            </div>
-          </article>
-        `).join("") : `<p style="color:var(--text-muted);">Belum ada berita.</p>`}
-      </div>
+              <div class="article-card-body">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span class="badge badge-info">${esc(n.category)}</span>
+                  <small style="color:var(--text-muted)">${n.pinned ? "📌 " : ""}${esc(n.published_at)}</small>
+                </div>
+                <h3>${esc(n.title)}</h3>
+                <p class="article-subtitle">${esc(n.subtitle || n.content)}</p>
+                <div style="margin-top:auto; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding-top:10px; border-top:1px solid var(--border);">
+                  <small style="color:var(--text-muted);">${esc(n.author)} • ${estimateReadTime(n.content)}</small>
+                  <div style="display:flex; gap:6px;">
+                    <button class="btn btn-secondary btn-sm btn-read-news" data-id="${esc(n.id)}">Baca</button>
+                    ${isEditor ? `
+                      <button class="btn btn-secondary btn-sm btn-edit-news" data-id="${esc(n.id)}">Edit</button>
+                      <button class="btn btn-danger btn-sm btn-del-news" data-id="${esc(n.id)}">Hapus</button>
+                    ` : ""}
+                  </div>
+                </div>
+              </div>
+            </article>
+          `).join("")}
+        </div>
+      ` : ""}
     `;
 
     $("#news-filter").addEventListener("change", (e) => {
       state.newsFilter = e.target.value;
       renderNews(el);
     });
-    $("#btn-add-news")?.addEventListener("click", openNewsModal);
+    $("#btn-add-news")?.addEventListener("click", () => openNewsModal());
     $$(".btn-read-news").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const n = state.data.news.find((x) => x.id === btn.dataset.id);
-        if (!n) return;
-        openModal(
-          n.title,
-          `
-          <div style="margin-bottom:12px; display:flex; gap:8px; align-items:center;">
-            <span class="badge badge-info">${esc(n.category)}</span>
-            <small style="color:var(--text-muted)">${esc(n.published_at)} • Oleh ${esc(n.author)}</small>
-          </div>
-          <p style="white-space:pre-line; line-height:1.7;">${esc(n.content)}</p>
-          `
-        );
+        const n = state.data.news.find((x) => String(x.id) === String(btn.dataset.id));
+        if (n) openNewsReader(n);
+      });
+    });
+    $$(".btn-edit-news").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const n = state.data.news.find((x) => String(x.id) === String(btn.dataset.id));
+        if (n) openNewsModal(n);
       });
     });
     $$(".btn-del-news").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (confirm("Hapus berita ini?")) {
+        if (!canManageNews()) return;
+        if (confirm("Hapus artikel berita ini?")) {
           await PlengerDB.deleteNews(btn.dataset.id);
           await refreshData();
+          updateNotifications(false);
           renderNews(el);
         }
       });
     });
   }
 
-  function openNewsModal() {
+  function openNewsReader(n) {
+    const paragraphs = String(n.content || "")
+      .split(/\n{2,}/)
+      .map((p) => `<p>${esc(p)}</p>`)
+      .join("");
     openModal(
-      "Publikasikan Berita Organisasi",
+      n.title,
+      `
+      ${isSafeUrl(n.cover_url) ? `<img class="article-reader-cover" src="${esc(n.cover_url)}" alt="${esc(n.title)}" />` : ""}
+      <div style="margin-bottom:14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+        <span class="badge badge-info">${esc(n.category)}</span>
+        <small style="color:var(--text-muted)">Oleh <strong>${esc(n.author)}</strong> • ${esc(n.published_at)} • ${estimateReadTime(n.content)}</small>
+      </div>
+      ${n.subtitle ? `<p style="font-size:1rem; font-weight:600; color:var(--accent); margin-bottom:14px;">${esc(n.subtitle)}</p>` : ""}
+      <div class="article-reader-content">${paragraphs || esc(n.content)}</div>
+      `
+    );
+  }
+
+  function openNewsModal(article = null) {
+    if (!canManageNews()) return;
+    const isEdit = !!article;
+    openModal(
+      isEdit ? "Edit Artikel Berita" : "Tulis Artikel Berita Baru",
       `
       <form id="news-form">
         <div class="form-group">
-          <label>Judul Berita</label>
-          <input id="nf-title" class="form-control" required placeholder="Contoh: Jadwal Kopdar Bulanan" />
+          <label>Judul Artikel</label>
+          <input id="nf-title" class="form-control" required value="${esc(article?.title || "")}" placeholder="Contoh: Laporan Kegiatan Kopdar Plenger Society" />
         </div>
         <div class="form-group">
-          <label>Kategori</label>
-          <select id="nf-cat" class="form-control">
-            <option value="Pengumuman">Pengumuman</option>
-            <option value="Kegiatan">Kegiatan</option>
-            <option value="Laporan">Laporan</option>
-          </select>
+          <label>Subjudul / Ringkasan Singkat (Opsional)</label>
+          <input id="nf-subtitle" class="form-control" value="${esc(article?.subtitle || "")}" placeholder="1 kalimat ringkasan artikel..." />
+        </div>
+        <div class="grid-2" style="gap:10px;">
+          <div class="form-group">
+            <label>Kategori</label>
+            <select id="nf-cat" class="form-control">
+              ${["Pengumuman", "Kegiatan", "Laporan", "Artikel"]
+                .map((c) => `<option value="${c}" ${article?.category === c ? "selected" : ""}>${c}</option>`)
+                .join("")}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Link Gambar Sampul (Opsional)</label>
+            <input id="nf-cover" type="url" class="form-control" value="${esc(article?.cover_url || "")}" placeholder="https://..." />
+          </div>
         </div>
         <div class="form-group">
-          <label>Isi Berita</label>
-          <textarea id="nf-content" class="form-control" rows="5" required placeholder="Tulis informasi lengkap untuk anggota..."></textarea>
+          <label>Isi Artikel</label>
+          <textarea id="nf-content" class="form-control" rows="7" required placeholder="Tulis berita lengkap. Pisahkan antar paragraf dengan tombol Enter 2x...">${esc(article?.content || "")}</textarea>
         </div>
-        <button class="btn btn-primary btn-block" type="submit">Terbitkan Berita</button>
+        <label style="display:flex; align-items:center; gap:8px; font-size:0.88rem; margin-bottom:14px; cursor:pointer;">
+          <input id="nf-pinned" type="checkbox" ${article?.pinned ? "checked" : ""} />
+          Sematkan artikel di posisi teratas
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">${isEdit ? "Simpan Perubahan" : "Terbitkan Artikel"}</button>
       </form>
       `
     );
 
     $("#news-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await PlengerDB.addNews({
+      const payload = {
         title: $("#nf-title").value.trim(),
+        subtitle: $("#nf-subtitle").value.trim(),
         category: $("#nf-cat").value,
+        cover_url: $("#nf-cover").value.trim(),
         content: $("#nf-content").value.trim(),
-        author: state.user.name,
-        pinned: false,
-        published_at: todayStr()
-      });
-      closeModal();
-      await refreshData();
-      renderCurrentView();
+        pinned: $("#nf-pinned").checked,
+        author: article?.author || state.user.name,
+        published_at: article?.published_at || todayStr()
+      };
+      try {
+        if (isEdit) await PlengerDB.updateNews(article.id, payload);
+        else await PlengerDB.addNews(payload);
+        closeModal();
+        await refreshData();
+        updateNotifications(false);
+        renderCurrentView();
+      } catch (err) {
+        alert("Gagal menyimpan artikel: " + err.message);
+      }
     });
   }
 
@@ -1333,7 +1665,7 @@
     el.innerHTML = `
       <div class="section-header">
         <h3>Agenda &amp; Kegiatan (${state.data.events.length})</h3>
-        ${canManageNews() ? `<button id="btn-add-event" class="btn btn-primary btn-sm">+ Buat Agenda</button>` : ""}
+        ${canManageEvents() ? `<button id="btn-add-event" class="btn btn-primary btn-sm">+ Buat Agenda</button>` : ""}
       </div>
 
       <div class="grid-2">
@@ -1403,6 +1735,7 @@
       });
       closeModal();
       await refreshData();
+      updateNotifications(false);
       renderCurrentView();
     });
   }
@@ -1504,13 +1837,47 @@
     $("#btn-install-pwa").classList.remove("hidden");
   });
 
-  $("#btn-install-pwa").addEventListener("click", async () => {
-    if (!state.deferredInstallPrompt) return;
-    state.deferredInstallPrompt.prompt();
-    await state.deferredInstallPrompt.userChoice;
-    state.deferredInstallPrompt = null;
-    $("#btn-install-pwa").classList.add("hidden");
-  });
+  async function triggerInstallPwa() {
+    if (state.deferredInstallPrompt) {
+      state.deferredInstallPrompt.prompt();
+      await state.deferredInstallPrompt.userChoice;
+      state.deferredInstallPrompt = null;
+      $("#btn-install-pwa")?.classList.add("hidden");
+      return;
+    }
+    openModal(
+      "📲 Cara Download Web APK Plenger Society",
+      `
+      <div style="display:flex; flex-direction:column; gap:14px; font-size:0.9rem;">
+        <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
+          <strong style="display:block; margin-bottom:6px;">🤖 Android (Google Chrome)</strong>
+          <ol style="padding-left:18px; color:var(--text-muted); line-height:1.7;">
+            <li>Klik ikon titik tiga <strong>(⋮)</strong> di pojok kanan atas Chrome.</li>
+            <li>Pilih <strong>Install app / Tambahkan ke layar utama</strong>.</li>
+            <li>Tekan <strong>Install</strong> — icon Plenger Society langsung muncul seperti APK!</li>
+          </ol>
+        </div>
+        <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
+          <strong style="display:block; margin-bottom:6px;">🍎 iPhone (Safari)</strong>
+          <ol style="padding-left:18px; color:var(--text-muted); line-height:1.7;">
+            <li>Buka website ini menggunakan <strong>Safari</strong>.</li>
+            <li>Tekan tombol <strong>Share (ikon kotak &amp; panah ke atas)</strong>.</li>
+            <li>Pilih <strong>Add to Home Screen</strong> → tekan <strong>Add</strong>.</li>
+          </ol>
+        </div>
+        <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
+          <strong style="display:block; margin-bottom:6px;">💻 Laptop / PC (Chrome / Edge)</strong>
+          <p style="color:var(--text-muted); line-height:1.6;">
+            Klik ikon <strong>Install (komputer + panah)</strong> di sisi kanan address bar browser.
+          </p>
+        </div>
+      </div>
+      `
+    );
+  }
+
+  $("#btn-install-pwa").addEventListener("click", triggerInstallPwa);
+  $("#btn-auth-download")?.addEventListener("click", triggerInstallPwa);
 
   // Boot
   initTheme();

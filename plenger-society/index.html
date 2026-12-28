@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#10b981" />
+  <meta name="theme-color" content="#0b0b0e" />
   <title>Plenger Society — Portal Keanggotaan</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon-192.png" type="image/png" />
@@ -13,7 +13,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <!-- AUTH SCREEN (Whitelist Anggota Resmi Saja) -->
+  <!-- AUTH SCREEN (Whitelist Anggota Resmi + Prominent Download Web APK) -->
   <section id="auth-screen" class="auth-screen">
     <div class="auth-card">
       <div class="brand-logo">
@@ -43,6 +43,16 @@
           🔒 Akses khusus <strong>25 akun resmi Plenger Society</strong> yang terdaftar oleh Admin.
         </p>
       </div>
+    </div>
+
+    <!-- Prominent Download Web APK Menu (menonjol namun tetap di bawah form Login) -->
+    <div class="auth-download-card">
+      <div class="auth-download-icon">📲</div>
+      <div class="auth-download-info">
+        <strong>Download Web APK</strong>
+        <small>Pasang di layar utama Android, iPhone, atau Desktop</small>
+      </div>
+      <button id="btn-auth-download" class="btn btn-download-web" type="button">⬇ Install</button>
     </div>
   </section>
 
@@ -77,7 +87,7 @@
           </div>
         </div>
         <div style="display:flex; gap:8px;">
-          <button id="btn-theme" class="btn btn-secondary btn-sm" style="flex:1;" type="button">🌙 Tema</button>
+          <button id="btn-theme" class="btn btn-secondary btn-sm" style="flex:1;" type="button">☀️ Terang</button>
           <button id="btn-logout" class="btn btn-danger btn-sm" style="flex:1;" type="button">Keluar</button>
         </div>
       </div>
@@ -90,7 +100,20 @@
           <p id="page-subtitle">Ringkasan aktivitas Plenger Society</p>
         </div>
         <div class="topbar-actions">
-          <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" type="button">📲 Install Web APK</button>
+          <button id="btn-notif" class="btn btn-secondary btn-sm notif-btn" type="button" title="Notifikasi Berita & Agenda">
+            🔔 <span id="notif-badge" class="notif-badge hidden">0</span>
+          </button>
+          <div id="notif-panel" class="notif-panel hidden">
+            <div class="notif-panel-header">
+              <strong>Notifikasi</strong>
+              <button id="btn-notif-read-all" class="btn btn-secondary btn-sm" type="button">Tandai dibaca</button>
+            </div>
+            <div id="notif-list" class="notif-panel-list"></div>
+            <div class="notif-panel-footer">
+              <button id="btn-enable-os-notif" class="btn btn-primary btn-sm btn-block" type="button">🔔 Aktifkan Notif Perangkat</button>
+            </div>
+          </div>
+          <button id="btn-install-pwa" class="btn btn-primary btn-sm hidden" type="button">📲 Install</button>
           <button id="btn-theme-mobile" class="btn btn-secondary btn-sm" type="button">🌓</button>
           <button id="btn-logout-mobile" class="btn btn-danger btn-sm" type="button">Keluar</button>
         </div>
@@ -111,6 +134,9 @@
       <button class="mobile-nav-btn" data-view="ecard"><span>🪪</span>Kartu</button>
     </nav>
   </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="toast-container"></div>
 
   <!-- MODAL CONTAINER -->
   <div id="modal-backdrop" class="modal-backdrop hidden">

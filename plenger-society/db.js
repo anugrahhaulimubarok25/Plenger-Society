@@ -30,7 +30,7 @@
     ["PS-022", "Rafi Rayan Rusdi", "rafirayanrusdi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
     ["PS-023", "Rahmat Maulana Husen", "rahmatmaulanahusen25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
     ["PS-024", "Rais Fardin Wahid Hasibuan", "raisfardinwahidhasibuan25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-025", "Randika Surya Wijaya", "randikasuryawijaya25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"]
+    ["PS-025", "Randika Surya Wijaya", "randikasuryawijaya25@tahfizhdulido.com", "1022015", "Editor Berita", "Anggota"]
   ].map(([member_code, name, email, password, role, jabatan], i) => ({
     id: "m" + (i + 1),
     member_code,
@@ -417,7 +417,7 @@
       saveLocal(db);
     },
 
-    // News
+    // News (Artikel)
     async addNews(article) {
       const sb = getSupabaseClient();
       if (sb) {
@@ -426,7 +426,20 @@
         return;
       }
       const db = loadLocal();
-      db.news.unshift({ id: uid("n"), ...article });
+      db.news.unshift({ id: uid("n"), created_at: new Date().toISOString(), ...article });
+      saveLocal(db);
+    },
+
+    async updateNews(id, article) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb.from("news").update(article).eq("id", id);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      const idx = db.news.findIndex((n) => n.id === id);
+      if (idx >= 0) db.news[idx] = { ...db.news[idx], ...article };
       saveLocal(db);
     },
 

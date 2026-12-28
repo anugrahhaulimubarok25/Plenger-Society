@@ -33,17 +33,23 @@ create table if not exists public.transactions (
   created_at timestamptz default now()
 );
 
--- 3. Tabel Berita Organisasi
+-- 3. Tabel Berita Organisasi (mendukung format artikel: ringkasan & gambar sampul opsional)
 create table if not exists public.news (
   id uuid primary key default gen_random_uuid(),
   title text not null,
+  subtitle text default '',
   category text not null default 'Pengumuman',
+  cover_url text default '',
   content text not null,
   author text not null,
   pinned boolean default false,
   published_at date not null default current_date,
   created_at timestamptz default now()
 );
+
+alter table public.news
+  add column if not exists subtitle text default '',
+  add column if not exists cover_url text default '';
 
 -- 4. Tabel Agenda & Event
 create table if not exists public.events (
@@ -117,7 +123,7 @@ values
   ('PS-022', 'Rafi Rayan Rusdi', 'rafirayanrusdi25@tahfizhdulido.com', '1022015', 'Anggota', 'Anggota', 'Anggota', '', 'Lunas', 'Aktif', '2025-07-01'),
   ('PS-023', 'Rahmat Maulana Husen', 'rahmatmaulanahusen25@tahfizhdulido.com', '1022015', 'Anggota', 'Anggota', 'Anggota', '', 'Lunas', 'Aktif', '2025-07-01'),
   ('PS-024', 'Rais Fardin Wahid Hasibuan', 'raisfardinwahidhasibuan25@tahfizhdulido.com', '1022015', 'Anggota', 'Anggota', 'Anggota', '', 'Lunas', 'Aktif', '2025-07-01'),
-  ('PS-025', 'Randika Surya Wijaya', 'randikasuryawijaya25@tahfizhdulido.com', '1022015', 'Anggota', 'Anggota', 'Anggota', '', 'Lunas', 'Aktif', '2025-07-01')
+  ('PS-025', 'Randika Surya Wijaya', 'randikasuryawijaya25@tahfizhdulido.com', '1022015', 'Editor Berita', 'Anggota', 'Tim Redaksi', '', 'Lunas', 'Aktif', '2025-07-01')
 on conflict (email) do update set
   member_code = excluded.member_code,
   name = excluded.name,
