@@ -1,156 +1,79 @@
 // Layer Data Plenger Society
-// Mendukung LocalStorage (default) dan Supabase Cloud Database (opsional via config.js)
+// Mendukung LocalStorage (mode offline/fallback) dan Supabase Cloud Database (via config.js)
 
 (function () {
-  const STORAGE_KEY = "plenger_society_db_v1";
-  const SESSION_KEY = "plenger_society_session_v1";
+  const STORAGE_KEY = "plenger_society_db_v2";
+  const SESSION_KEY = "plenger_society_session_v2";
+
+  const OFFICIAL_MEMBERS = [
+    ["PS-001", "Abiyyu Afkham", "abiyyuafkham25@tahfizhdulido.com", "1022015", "Anggota", "Wakil Ketua Angkatan"],
+    ["PS-002", "Ahmad Sayyid Tsaqif", "ahmadsayyidtsaqif25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-003", "Albar Rizki Subandi", "albarrizkisubandi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-004", "Anugrah Hauli Mubarok", "anugrahhaulimubarok25@tahfizhdulido.com", "1022015", "Admin", "Anggota"],
+    ["PS-005", "Arzaki Nawawi", "arzakinawawi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-006", "Bardan Nuran Hairafasha", "bardannuranhairafasha25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-007", "Bayu Ihsan Kamil", "bayuihsankamil25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-008", "M. Dika Prasetya", "mdikaprasetya25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-009", "Mohammad Fawaz Farazdaq", "mohammadfawazfarazdaq25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-010", "Muhamad Haikal Assidiq", "muhamadhaikalassidiq25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-011", "Muhammad Alfawwaz Jalmani", "muhammadalfawwazjalmani25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-012", "Muhammad Ataya Fikri Natanegara", "muhammadatayafikrinatanegara25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-013", "Muhammad Azkal Azkiya", "muhammadazkalazkiya25@tahfizhdulido.com", "1022015", "Bendahara", "Bendahara"],
+    ["PS-014", "Muhammad Azzam As-Syathibi", "muhammadazzam@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-015", "Muhammad Habibur Rahman", "muhammadhabiburrahman25@tahfizhdulido.com", "1022015", "Anggota", "Ketua Angkatan"],
+    ["PS-016", "Muhammad Husein Abdul Qohhar", "muhammadhuseinabdulqohhar25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-017", "Muhammad Ibnu Habibi", "muhammadibnuhabibi25@tahfizhdulido.com", "1022015", "Bendahara", "Bendahara"],
+    ["PS-018", "Muhammad Irgie Modano", "muhammadirgiemodano25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-019", "Muhammad Syahad", "muhammadsyahad25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-020", "Muhammad Wildan Al Arsyad", "muhammadwildanalarsyad25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-021", "Nazril Muhammad Ilham", "nazrilmuhammadilham25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-022", "Rafi Rayan Rusdi", "rafirayanrusdi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-023", "Rahmat Maulana Husen", "rahmatmaulanahusen25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-024", "Rais Fardin Wahid Hasibuan", "raisfardinwahidhasibuan25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
+    ["PS-025", "Randika Surya Wijaya", "randikasuryawijaya25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"]
+  ].map(([member_code, name, email, password, role, jabatan], i) => ({
+    id: "m" + (i + 1),
+    member_code,
+    name,
+    email,
+    password,
+    role,
+    jabatan,
+    division: role === "Admin" ? "Admin Web" : jabatan,
+    phone: "",
+    dues_status: "Lunas",
+    status: "Aktif",
+    joined_at: "2025-07-01"
+  }));
 
   const DEFAULT_DATA = {
-    members: [
-      {
-        id: "m1",
-        member_code: "PS-001",
-        name: "Raka Pratama",
-        email: "admin@plenger.org",
-        password: "admin123",
-        role: "Admin",
-        division: "Pengurus Inti",
-        phone: "0812-3456-7890",
-        dues_status: "Lunas",
-        status: "Aktif",
-        joined_at: "2024-01-15"
-      },
-      {
-        id: "m2",
-        member_code: "PS-002",
-        name: "Sinta Maharani",
-        email: "bendahara@plenger.org",
-        password: "kas123",
-        role: "Bendahara",
-        division: "Keuangan",
-        phone: "0813-9876-5432",
-        dues_status: "Lunas",
-        status: "Aktif",
-        joined_at: "2024-02-01"
-      },
-      {
-        id: "m3",
-        member_code: "PS-003",
-        name: "Dimas Wijaya",
-        email: "dimas@plenger.org",
-        password: "anggota123",
-        role: "Anggota",
-        division: "Kreatif & Media",
-        phone: "0856-1122-3344",
-        dues_status: "Lunas",
-        status: "Aktif",
-        joined_at: "2024-03-10"
-      },
-      {
-        id: "m4",
-        member_code: "PS-004",
-        name: "Nadia Putri",
-        email: "nadia@plenger.org",
-        password: "anggota123",
-        role: "Anggota",
-        division: "Humas & Sosial",
-        phone: "0878-4455-6677",
-        dues_status: "Belum Lunas",
-        status: "Aktif",
-        joined_at: "2024-05-20"
-      }
-    ],
-    transactions: [
-      {
-        id: "t1",
-        type: "Pemasukan",
-        category: "Iuran Wajib",
-        amount: 1500000,
-        description: "Iuran kas bulanan anggota periode Desember",
-        tx_date: "2026-12-05",
-        recorded_by: "Sinta Maharani"
-      },
-      {
-        id: "t2",
-        type: "Pemasukan",
-        category: "Donasi",
-        amount: 750000,
-        description: "Donasi acara bakti sosial akhir tahun",
-        tx_date: "2026-12-10",
-        recorded_by: "Sinta Maharani"
-      },
-      {
-        id: "t3",
-        type: "Pengeluaran",
-        category: "Acara",
-        amount: 620000,
-        description: "Konsumsi & perlengkapan kopi darat Plenger Society",
-        tx_date: "2026-12-15",
-        recorded_by: "Sinta Maharani"
-      },
-      {
-        id: "t4",
-        type: "Pengeluaran",
-        category: "Operasional",
-        amount: 180000,
-        description: "Cetak ID card anggota baru & alat tulis",
-        tx_date: "2026-12-20",
-        recorded_by: "Raka Pratama"
-      }
-    ],
+    members: OFFICIAL_MEMBERS,
+    transactions: [],
     news: [
       {
         id: "n1",
-        title: "Rapat Kerja & Kopdar Akhir Tahun Plenger Society 2026",
+        title: "Selamat Datang di Portal Resmi Plenger Society",
         category: "Pengumuman",
-        content: "Halo seluruh anggota Plenger Society! Kami mengundang seluruh anggota aktif untuk hadir pada acara Rapat Kerja & Kopdar Akhir Tahun. Agenda meliputi evaluasi program kerja, laporan kas tahunan, serta pemilihan koordinator divisi baru. Harap konfirmasi kehadiran melalui menu Agenda Kegiatan.",
-        author: "Raka Pratama",
+        content:
+          "Portal ini hanya dapat diakses oleh 25 anggota resmi Plenger Society. Silakan gunakan fitur Keuangan Pribadi dan Pencatat Tadarus & Murojaah Al-Qur'an secara rutin. Jangan lupa ganti password bawaan Anda melalui menu Kartu Anggota / Akun.",
+        author: "Anugrah Hauli Mubarok",
         pinned: true,
-        published_at: "2026-12-22"
-      },
-      {
-        id: "n2",
-        title: "Laporan Transparansi Kas Organisasi Bulan Desember",
-        category: "Laporan",
-        content: "Pengurus divisi keuangan telah merilis rekapitulasi pemasukan dan pengeluaran bulan Desember. Seluruh anggota dapat memantau mutasi kas secara real-time melalui menu Pencatat Keuangan. Terima kasih bagi anggota yang sudah tertib membayar iuran bulanan.",
-        author: "Sinta Maharani",
-        pinned: false,
-        published_at: "2026-12-24"
-      },
-      {
-        id: "n3",
-        title: "Pembukaan Pendaftaran Anggota Baru Gelombang 1",
-        category: "Kegiatan",
-        content: "Plenger Society membuka kesempatan bagi teman-teman yang ingin bergabung di divisi Kreatif, Humas, maupun Sosial. Anggota yang sudah terdaftar dapat langsung membagikan link registrasi portal ini.",
-        author: "Dimas Wijaya",
-        pinned: false,
-        published_at: "2026-12-26"
+        published_at: "2026-12-28"
       }
     ],
-    events: [
-      {
-        id: "e1",
-        title: "Kopdar & Rapat Akhir Tahun",
-        event_date: "2027-01-10",
-        location: "Basecamp Plenger, Jakarta Selatan",
-        description: "Pembahasan program kerja 2027 dan makan malam bersama seluruh anggota.",
-        attendees: ["m1", "m2", "m3"]
-      },
-      {
-        id: "e2",
-        title: "Bakti Sosial Berbagi Sembako",
-        event_date: "2027-01-24",
-        location: "Panti Asuhan Harapan Bangsa",
-        description: "Penyaluran donasi dan paket sembako hasil kas sosial Plenger Society.",
-        attendees: ["m1", "m4"]
-      }
-    ]
+    events: [],
+    personal_transactions: [],
+    quran_logs: []
   };
 
+  let cachedClient = null;
   function getSupabaseClient() {
     const cfg = window.PLENGER_CONFIG || {};
     if (cfg.USE_SUPABASE && cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY && window.supabase) {
-      return window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      if (!cachedClient) {
+        cachedClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      }
+      return cachedClient;
     }
     return null;
   }
@@ -162,7 +85,15 @@
       return structuredClone(DEFAULT_DATA);
     }
     try {
-      return JSON.parse(raw);
+      const parsed = JSON.parse(raw);
+      return {
+        members: parsed.members || structuredClone(OFFICIAL_MEMBERS),
+        transactions: parsed.transactions || [],
+        news: parsed.news || [],
+        events: parsed.events || [],
+        personal_transactions: parsed.personal_transactions || [],
+        quran_logs: parsed.quran_logs || []
+      };
     } catch {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_DATA));
       return structuredClone(DEFAULT_DATA);
@@ -174,7 +105,21 @@
   }
 
   function uid(prefix) {
-    return prefix + "_" + Math.random().toString(36).slice(2, 9);
+    return prefix + "_" + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-3);
+  }
+
+  function normEmail(email) {
+    return String(email || "").trim().toLowerCase();
+  }
+
+  function normalizeMember(m) {
+    if (!m) return m;
+    return {
+      ...m,
+      email: normEmail(m.email),
+      jabatan: m.jabatan || m.division || "Anggota",
+      role: m.role || "Anggota"
+    };
   }
 
   window.PlengerDB = {
@@ -184,136 +129,134 @@
 
     getSession() {
       try {
-        return JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+        const s = JSON.parse(localStorage.getItem(SESSION_KEY) || "null");
+        return s ? normalizeMember(s) : null;
       } catch {
         return null;
       }
     },
 
     setSession(user) {
-      if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(user));
+      if (user) localStorage.setItem(SESSION_KEY, JSON.stringify(normalizeMember(user)));
       else localStorage.removeItem(SESSION_KEY);
     },
 
     async login(email, password) {
       const sb = getSupabaseClient();
-      const cleanEmail = email.trim().toLowerCase();
+      const cleanEmail = normEmail(email);
       if (sb) {
         const { data, error } = await sb
           .from("members")
           .select("*")
           .eq("email", cleanEmail)
-          .eq("password", password)
           .maybeSingle();
         if (error) throw new Error(error.message);
-        if (!data) throw new Error("Email atau password salah.");
-        this.setSession(data);
-        return data;
+        if (!data) throw new Error("Akun Gmail ini tidak terdaftar di Plenger Society.");
+        if (data.password !== password) throw new Error("Password salah. Silakan cek kembali.");
+        if (data.status === "Nonaktif") throw new Error("Akun Anda sedang dinonaktifkan oleh Admin.");
+        const normalized = normalizeMember(data);
+        this.setSession(normalized);
+        return normalized;
       }
       const db = loadLocal();
-      const user = db.members.find(
-        (m) => m.email.toLowerCase() === cleanEmail && m.password === password
-      );
-      if (!user) throw new Error("Email atau password salah.");
-      this.setSession(user);
-      return user;
+      const user = db.members.find((m) => normEmail(m.email) === cleanEmail);
+      if (!user) throw new Error("Akun Gmail ini tidak terdaftar di Plenger Society.");
+      if (user.password !== password) throw new Error("Password salah. Silakan cek kembali.");
+      if (user.status === "Nonaktif") throw new Error("Akun Anda sedang dinonaktifkan oleh Admin.");
+      const normalized = normalizeMember(user);
+      this.setSession(normalized);
+      return normalized;
     },
 
-    async register({ name, email, password, division, phone }) {
+    async updatePassword(userId, email, newPassword) {
       const sb = getSupabaseClient();
-      const cleanEmail = email.trim().toLowerCase();
-      const today = new Date().toISOString().slice(0, 10);
-
       if (sb) {
-        const { count } = await sb.from("members").select("*", { count: "exact", head: true });
-        const code = "PS-" + String((count || 0) + 1).padStart(3, "0");
-        const { data, error } = await sb
+        const { error } = await sb
           .from("members")
-          .insert({
-            member_code: code,
-            name: name.trim(),
-            email: cleanEmail,
-            password,
-            role: "Anggota",
-            division: division || "Umum",
-            phone: phone || "",
-            dues_status: "Belum Lunas",
-            status: "Aktif",
-            joined_at: today
-          })
-          .select()
-          .single();
+          .update({ password: newPassword })
+          .eq("id", userId);
         if (error) throw new Error(error.message);
-        this.setSession(data);
-        return data;
+        return;
       }
-
       const db = loadLocal();
-      if (db.members.some((m) => m.email.toLowerCase() === cleanEmail)) {
-        throw new Error("Email sudah terdaftar.");
+      const idx = db.members.findIndex((m) => m.id === userId || normEmail(m.email) === normEmail(email));
+      if (idx >= 0) {
+        db.members[idx].password = newPassword;
+        saveLocal(db);
       }
-      const code = "PS-" + String(db.members.length + 1).padStart(3, "0");
-      const newMember = {
-        id: uid("m"),
-        member_code: code,
-        name: name.trim(),
-        email: cleanEmail,
-        password,
-        role: "Anggota",
-        division: division || "Umum",
-        phone: phone || "",
-        dues_status: "Belum Lunas",
-        status: "Aktif",
-        joined_at: today
-      };
-      db.members.push(newMember);
-      saveLocal(db);
-      this.setSession(newMember);
-      return newMember;
     },
 
-    async getAll() {
+    async getAll(currentUserEmail) {
+      const cleanEmail = normEmail(currentUserEmail);
       const sb = getSupabaseClient();
       if (sb) {
-        const [m, t, n, e] = await Promise.all([
+        const [m, t, n, e, p, q] = await Promise.all([
           sb.from("members").select("*").order("member_code", { ascending: true }),
-          sb.from("transactions").select("*").order("tx_date", { ascending: false }),
+          sb.from("transactions").select("*").order("tx_date", { ascending: false }).order("created_at", { ascending: false }),
           sb.from("news").select("*").order("pinned", { ascending: false }).order("published_at", { ascending: false }),
-          sb.from("events").select("*").order("event_date", { ascending: true })
+          sb.from("events").select("*").order("event_date", { ascending: true }),
+          cleanEmail
+            ? sb.from("personal_transactions").select("*").eq("user_email", cleanEmail).order("tx_date", { ascending: false }).order("created_at", { ascending: false })
+            : Promise.resolve({ data: [], error: null }),
+          sb.from("quran_logs").select("*").order("log_date", { ascending: false }).order("created_at", { ascending: false })
         ]);
+        if (m.error) throw new Error("Tabel members: " + m.error.message);
+        if (t.error) throw new Error("Tabel transactions: " + t.error.message);
+        if (p.error) console.warn("Tabel personal_transactions belum tersedia:", p.error.message);
+        if (q.error) console.warn("Tabel quran_logs belum tersedia:", q.error.message);
         return {
-          members: m.data || [],
+          members: (m.data || []).map(normalizeMember),
           transactions: t.data || [],
           news: n.data || [],
-          events: e.data || []
+          events: e.data || [],
+          personal_transactions: p.data || [],
+          quran_logs: q.data || [],
+          missingNewTables: !!(p.error || q.error)
         };
       }
-      return loadLocal();
+      const db = loadLocal();
+      return {
+        members: db.members.map(normalizeMember),
+        transactions: db.transactions,
+        news: db.news,
+        events: db.events,
+        personal_transactions: db.personal_transactions.filter((x) => normEmail(x.user_email) === cleanEmail),
+        quran_logs: db.quran_logs,
+        missingNewTables: false
+      };
     },
 
+    // Members (Admin only)
     async saveMember(member) {
       const sb = getSupabaseClient();
+      const payload = {
+        ...member,
+        email: normEmail(member.email),
+        jabatan: member.jabatan || member.division || "Anggota",
+        division: member.division || member.jabatan || "Anggota"
+      };
       if (sb) {
-        if (member.id) {
-          const { error } = await sb.from("members").update(member).eq("id", member.id);
+        if (payload.id) {
+          const id = payload.id;
+          const { error } = await sb.from("members").update(payload).eq("id", id);
           if (error) throw new Error(error.message);
         } else {
           const { count } = await sb.from("members").select("*", { count: "exact", head: true });
-          member.member_code = "PS-" + String((count || 0) + 1).padStart(3, "0");
-          const { error } = await sb.from("members").insert(member);
+          payload.member_code = "PS-" + String((count || 0) + 1).padStart(3, "0");
+          const { error } = await sb.from("members").insert(payload);
           if (error) throw new Error(error.message);
         }
         return;
       }
       const db = loadLocal();
-      if (member.id) {
-        const idx = db.members.findIndex((x) => x.id === member.id);
-        if (idx >= 0) db.members[idx] = { ...db.members[idx], ...member };
+      if (payload.id) {
+        const idx = db.members.findIndex((x) => x.id === payload.id);
+        if (idx >= 0) db.members[idx] = { ...db.members[idx], ...payload };
       } else {
-        member.id = uid("m");
-        member.member_code = "PS-" + String(db.members.length + 1).padStart(3, "0");
-        member.joined_at = member.joined_at || new Date().toISOString().slice(0, 10);
-        db.members.push(member);
+        payload.id = uid("m");
+        payload.member_code = "PS-" + String(db.members.length + 1).padStart(3, "0");
+        payload.joined_at = payload.joined_at || new Date().toISOString().slice(0, 10);
+        db.members.push(payload);
       }
       saveLocal(db);
     },
@@ -321,7 +264,8 @@
     async deleteMember(id) {
       const sb = getSupabaseClient();
       if (sb) {
-        await sb.from("members").delete().eq("id", id);
+        const { error } = await sb.from("members").delete().eq("id", id);
+        if (error) throw new Error(error.message);
         return;
       }
       const db = loadLocal();
@@ -329,6 +273,7 @@
       saveLocal(db);
     },
 
+    // Organization Finance (Bendahara ONLY)
     async addTransaction(tx) {
       const sb = getSupabaseClient();
       if (sb) {
@@ -341,10 +286,24 @@
       saveLocal(db);
     },
 
+    async updateTransaction(id, tx) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb.from("transactions").update(tx).eq("id", id);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      const idx = db.transactions.findIndex((t) => t.id === id);
+      if (idx >= 0) db.transactions[idx] = { ...db.transactions[idx], ...tx };
+      saveLocal(db);
+    },
+
     async deleteTransaction(id) {
       const sb = getSupabaseClient();
       if (sb) {
-        await sb.from("transactions").delete().eq("id", id);
+        const { error } = await sb.from("transactions").delete().eq("id", id);
+        if (error) throw new Error(error.message);
         return;
       }
       const db = loadLocal();
@@ -352,6 +311,113 @@
       saveLocal(db);
     },
 
+    // Personal Finance (private per user_email)
+    async addPersonalTransaction(tx) {
+      const payload = { ...tx, user_email: normEmail(tx.user_email) };
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb.from("personal_transactions").insert(payload);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      db.personal_transactions.unshift({ id: uid("pt"), ...payload });
+      saveLocal(db);
+    },
+
+    async updatePersonalTransaction(id, tx, ownerEmail) {
+      const cleanEmail = normEmail(ownerEmail);
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb
+          .from("personal_transactions")
+          .update(tx)
+          .eq("id", id)
+          .eq("user_email", cleanEmail);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      const idx = db.personal_transactions.findIndex(
+        (t) => t.id === id && normEmail(t.user_email) === cleanEmail
+      );
+      if (idx >= 0) db.personal_transactions[idx] = { ...db.personal_transactions[idx], ...tx };
+      saveLocal(db);
+    },
+
+    async deletePersonalTransaction(id, ownerEmail) {
+      const cleanEmail = normEmail(ownerEmail);
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb
+          .from("personal_transactions")
+          .delete()
+          .eq("id", id)
+          .eq("user_email", cleanEmail);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      db.personal_transactions = db.personal_transactions.filter(
+        (t) => !(t.id === id && normEmail(t.user_email) === cleanEmail)
+      );
+      saveLocal(db);
+    },
+
+    // Tadarus & Murojaah (private edit/delete, public leaderboard totals)
+    async addQuranLog(log) {
+      const payload = { ...log, user_email: normEmail(log.user_email) };
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb.from("quran_logs").insert(payload);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      db.quran_logs.unshift({ id: uid("q"), ...payload });
+      saveLocal(db);
+    },
+
+    async updateQuranLog(id, log, ownerEmail) {
+      const cleanEmail = normEmail(ownerEmail);
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb
+          .from("quran_logs")
+          .update(log)
+          .eq("id", id)
+          .eq("user_email", cleanEmail);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      const idx = db.quran_logs.findIndex(
+        (x) => x.id === id && normEmail(x.user_email) === cleanEmail
+      );
+      if (idx >= 0) db.quran_logs[idx] = { ...db.quran_logs[idx], ...log };
+      saveLocal(db);
+    },
+
+    async deleteQuranLog(id, ownerEmail) {
+      const cleanEmail = normEmail(ownerEmail);
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb
+          .from("quran_logs")
+          .delete()
+          .eq("id", id)
+          .eq("user_email", cleanEmail);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      db.quran_logs = db.quran_logs.filter(
+        (x) => !(x.id === id && normEmail(x.user_email) === cleanEmail)
+      );
+      saveLocal(db);
+    },
+
+    // News
     async addNews(article) {
       const sb = getSupabaseClient();
       if (sb) {
@@ -367,7 +433,8 @@
     async deleteNews(id) {
       const sb = getSupabaseClient();
       if (sb) {
-        await sb.from("news").delete().eq("id", id);
+        const { error } = await sb.from("news").delete().eq("id", id);
+        if (error) throw new Error(error.message);
         return;
       }
       const db = loadLocal();
@@ -375,6 +442,7 @@
       saveLocal(db);
     },
 
+    // Events
     async addEvent(evt) {
       const sb = getSupabaseClient();
       if (sb) {
@@ -393,7 +461,8 @@
         const { data } = await sb.from("events").select("attendees").eq("id", eventId).single();
         const list = data?.attendees || [];
         const next = list.includes(userId) ? list.filter((x) => x !== userId) : [...list, userId];
-        await sb.from("events").update({ attendees: next }).eq("id", eventId);
+        const { error } = await sb.from("events").update({ attendees: next }).eq("id", eventId);
+        if (error) throw new Error(error.message);
         return;
       }
       const db = loadLocal();

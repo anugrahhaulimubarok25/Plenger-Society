@@ -8,78 +8,39 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" href="./styles.css" />
-  <!-- Supabase JS SDK (hanya aktif jika USE_SUPABASE = true di config.js) -->
+  <!-- Supabase JS SDK -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-  <!-- AUTH SCREEN -->
+  <!-- AUTH SCREEN (Whitelist Anggota Resmi Saja) -->
   <section id="auth-screen" class="auth-screen">
     <div class="auth-card">
       <div class="brand-logo">
         <img src="./icon.svg" alt="Plenger Society" />
         <div>
           <h1>Plenger Society</h1>
-          <span>Portal Keanggotaan &amp; Kas Organisasi</span>
+          <span>Portal Resmi Keanggotaan &amp; Mutabaah</span>
         </div>
-      </div>
-
-      <div class="auth-tabs">
-        <button id="tab-login" class="auth-tab active" type="button">Masuk</button>
-        <button id="tab-register" class="auth-tab" type="button">Daftar Anggota</button>
       </div>
 
       <div id="auth-error" class="alert-error hidden"></div>
 
-      <!-- Login Form -->
       <form id="login-form">
         <div class="form-group">
-          <label for="login-email">Email</label>
-          <input id="login-email" class="form-control" type="email" placeholder="nama@plenger.org" required />
+          <label for="login-email">Gmail Resmi</label>
+          <input id="login-email" class="form-control" type="email" placeholder="nama25@tahfizhdulido.com" required autocomplete="username" />
         </div>
         <div class="form-group">
           <label for="login-password">Password</label>
-          <input id="login-password" class="form-control" type="password" placeholder="••••••••" required />
+          <input id="login-password" class="form-control" type="password" placeholder="Masukkan password" required autocomplete="current-password" />
         </div>
-        <button class="btn btn-primary btn-block" type="submit">Masuk ke Portal</button>
-      </form>
-
-      <!-- Register Form -->
-      <form id="register-form" class="hidden">
-        <div class="form-group">
-          <label for="reg-name">Nama Lengkap</label>
-          <input id="reg-name" class="form-control" type="text" placeholder="Contoh: Budi Santoso" required />
-        </div>
-        <div class="form-group">
-          <label for="reg-email">Email</label>
-          <input id="reg-email" class="form-control" type="email" placeholder="budi@email.com" required />
-        </div>
-        <div class="form-group">
-          <label for="reg-phone">No. WhatsApp</label>
-          <input id="reg-phone" class="form-control" type="text" placeholder="0812-xxxx-xxxx" />
-        </div>
-        <div class="form-group">
-          <label for="reg-division">Minat Divisi</label>
-          <select id="reg-division" class="form-control">
-            <option value="Umum">Umum</option>
-            <option value="Kreatif &amp; Media">Kreatif &amp; Media</option>
-            <option value="Humas &amp; Sosial">Humas &amp; Sosial</option>
-            <option value="Keuangan">Keuangan</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label for="reg-password">Password</label>
-          <input id="reg-password" class="form-control" type="password" minlength="4" placeholder="Minimal 4 karakter" required />
-        </div>
-        <button class="btn btn-primary btn-block" type="submit">Daftar Sekarang</button>
+        <button id="btn-login-submit" class="btn btn-primary btn-block" type="submit">Masuk ke Portal</button>
       </form>
 
       <div class="demo-box">
-        <p>Login cepat akun demo:</p>
-        <div class="demo-pills">
-          <button type="button" class="demo-pill" data-email="admin@plenger.org" data-pass="admin123">Admin</button>
-          <button type="button" class="demo-pill" data-email="bendahara@plenger.org" data-pass="kas123">Bendahara</button>
-          <button type="button" class="demo-pill" data-email="dimas@plenger.org" data-pass="anggota123">Anggota</button>
-        </div>
+        <p style="margin:0; text-align:center;">
+          🔒 Akses khusus <strong>25 akun resmi Plenger Society</strong> yang terdaftar oleh Admin.
+        </p>
       </div>
     </div>
   </section>
@@ -91,17 +52,19 @@
         <img src="./icon.svg" alt="Plenger Society" />
         <div>
           <h1>Plenger Society</h1>
-          <span id="db-mode-badge">Mode Lokal</span>
+          <span id="db-mode-badge">Memuat...</span>
         </div>
       </div>
 
       <ul class="nav-list">
         <li><button class="nav-item active" data-view="dashboard">🏠 Beranda</button></li>
         <li><button class="nav-item" data-view="members">👥 Info Anggota</button></li>
-        <li><button class="nav-item" data-view="finance">💰 Pencatat Keuangan</button></li>
+        <li><button class="nav-item" data-view="finance">💰 Kas Plenger</button></li>
+        <li><button class="nav-item" data-view="personal-finance">💼 Keuangan Pribadi</button></li>
+        <li><button class="nav-item" data-view="quran">📖 Tadarus &amp; Murojaah</button></li>
         <li><button class="nav-item" data-view="news">📰 Berita Organisasi</button></li>
         <li><button class="nav-item" data-view="events">📅 Agenda &amp; Event</button></li>
-        <li><button class="nav-item" data-view="ecard">🪪 Kartu Anggota</button></li>
+        <li><button class="nav-item" data-view="ecard">🪪 Kartu &amp; Akun</button></li>
       </ul>
 
       <div class="sidebar-footer">
@@ -135,11 +98,13 @@
       <main id="main-content" class="content"></main>
     </div>
 
-    <!-- Mobile Bottom Navigation -->
+    <!-- Mobile Bottom Navigation (scrollable for 8 tabs) -->
     <nav class="mobile-nav">
       <button class="mobile-nav-btn active" data-view="dashboard"><span>🏠</span>Beranda</button>
       <button class="mobile-nav-btn" data-view="members"><span>👥</span>Anggota</button>
       <button class="mobile-nav-btn" data-view="finance"><span>💰</span>Kas</button>
+      <button class="mobile-nav-btn" data-view="personal-finance"><span>💼</span>Pribadi</button>
+      <button class="mobile-nav-btn" data-view="quran"><span>📖</span>Qur'an</button>
       <button class="mobile-nav-btn" data-view="news"><span>📰</span>Berita</button>
       <button class="mobile-nav-btn" data-view="events"><span>📅</span>Agenda</button>
       <button class="mobile-nav-btn" data-view="ecard"><span>🪪</span>Kartu</button>

@@ -1,4 +1,4 @@
-const CACHE_NAME = "plenger-society-v1";
+const CACHE_NAME = "plenger-society-v2";
 const ASSETS = [
   "./",
   "./index.html",

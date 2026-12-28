@@ -1,33 +1,29 @@
-# Plenger Society — Web APK Keanggotaan
+# Plenger Society — Web APK Keanggotaan & Mutabaah
 
-Aplikasi web keanggotaan (PWA / Web APK) untuk **Plenger Society**.
+Aplikasi web keanggotaan (PWA / Web APK) resmi untuk **25 anggota Plenger Society**.
 
 ## Fitur Utama
-- **Sistem Login & Daftar Anggota**: Mendukung peran `Admin`, `Bendahara`, dan `Anggota`.
-- **Beranda (Dashboard)**: Ringkasan jumlah anggota, saldo kas, pemasukan, pengeluaran, berita terbaru, dan agenda terdekat.
-- **Info Anggota**: Direktori anggota, pencarian, filter status/iuran, serta tambah/edit/hapus anggota (khusus Admin).
-- **Pencatat Keuangan**: Catat pemasukan & pengeluaran, rasio kas, filter transaksi, dan **Export CSV**.
-- **Berita Organisasi**: Pengumuman, laporan, dan info kegiatan organisasi.
-- **Agenda & Event**: Jadwal kegiatan dengan tombol konfirmasi hadir (RSVP).
-- **Kartu Anggota Digital (E-Card)**: Kartu identitas resmi anggota + dukungan **Install Web APK** (PWA) dan Dark Mode.
+- **Login Khusus 25 Akun Resmi**: Pendaftaran umum & tombol login demo dihapus. Hanya email & password terdaftar yang dapat masuk (password awal semua anggota: `1022015`, bisa diganti sendiri di menu **Kartu & Akun**).
+- **Info Anggota**: Direktori lengkap berisi **Nama**, **Gmail**, **Jabatan** (`Ketua Angkatan`, `Wakil Ketua Angkatan`, `Bendahara`, `Anggota`), dan **Akses Web** (`Admin`, `Bendahara`, `Anggota`).
+- **Kas Plenger (Organisasi)**: **Hanya Bendahara** (`Muhammad Azkal Azkiya` & `Muhammad Ibnu Habibi`) yang dapat mencatat, mengedit, dan menghapus kas organisasi. Anggota lain & Admin hanya bisa melihat laporan dan Export CSV.
+- **Keuangan Pribadi**: Catat pemasukan & pengeluaran pribadi (tambah, edit, hapus, filter, Export CSV). Data tersimpan **privat per akun masing-masing**.
+- **Tadarus & Murojaah Al-Qur'an + Peringkat**:
+  - Catat & kelola riwayat tadarus/murojaah pribadi (jumlah halaman, surat/juz, catatan privat).
+  - **Peringkat Anggota** terbanyak (Semua Waktu / Bulan Ini / 7 Hari Terakhir; Gabungan / Tadarus / Murojaah) yang dapat dilihat oleh seluruh anggota.
+- **Berita Organisasi, Agenda & Event (RSVP), Kartu Anggota Digital (E-Card), Dark Mode, & Install Web APK**.
 
-## Akun Demo Bawaan
-- **Admin**: `admin@plenger.org` / `admin123`
-- **Bendahara**: `bendahara@plenger.org` / `kas123`
-- **Anggota**: `dimas@plenger.org` / `anggota123`
+## Cara Update Database Supabase
+1. Buka **SQL Editor** di dashboard Supabase.
+2. Salin isi `supabase-schema.sql`, tempel, lalu klik **Run** → pilih **Run without RLS**.
+3. Pastikan file `config.js` di GitHub **TIDAK tertimpa** (biarkan yang sudah berisi URL & key Supabase Anda!).
 
-## Cara Publikasi Gratis (Vercel / Netlify)
-1. **Vercel (Rekomendasi)**:
-   - Buat akun gratis di https://vercel.com.
-   - Upload folder `plenger-society` ke GitHub (atau pakai Vercel CLI), lalu klik **Add New Project** -> pilih repo -> **Deploy** (tidak perlu build command karena ini static web app).
-2. **Netlify Drop (Paling Cepat Tanpa GitHub)**:
-   - Buka https://app.netlify.com/drop, lalu seret (drag & drop) folder `plenger-society` ke halaman tersebut. Langsung online dalam hitungan detik!
-3. **Cloudflare Pages / GitHub Pages**:
-   - Juga gratis dan cocok untuk aplikasi statis ini.
+## File yang Di-upload ke GitHub (dalam folder `plenger-society/`)
+- `index.html`
+- `styles.css`
+- `db.js`
+- `app.js`
+- `sw.js`
+- `supabase-schema.sql`
+- `README.md`
 
-## Cara Menghubungkan ke Database Cloud (Supabase Gratis)
-1. Daftar gratis di https://supabase.com dan buat proyek baru.
-2. Buka menu **SQL Editor** di Supabase, salin isi file `supabase-schema.sql`, lalu klik **Run**.
-3. Buka **Project Settings -> API** di Supabase, salin **Project URL** dan **anon public key**.
-4. Buka `config.js`, isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY`, lalu ubah `USE_SUPABASE: true`.
-5. Deploy ulang ke Vercel/Netlify.
+*(Jangan upload ulang `config.js` dari komputer agar kredensial Supabase di GitHub tidak hilang!)*
