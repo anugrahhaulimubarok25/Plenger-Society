@@ -96,9 +96,11 @@
     return (
       state.user.role === "Admin" ||
       state.user.role === "Bendahara" ||
+      state.user.role === "Editor Berita" ||
       state.user.jabatan === "Ketua Angkatan" ||
       state.user.jabatan === "Wakil Ketua Angkatan" ||
-      state.user.jabatan === "Bendahara"
+      state.user.jabatan === "Bendahara" ||
+      normEmail(state.user.email) === "randikasuryawijaya25@tahfizhdulido.com"
     );
   }
 
@@ -109,7 +111,50 @@
 
   function isSafeUrl(url) {
     const s = String(url || "").trim();
-    return s.startsWith("https://") || s.startsWith("http://");
+    return (
+      s.startsWith("https://") ||
+      s.startsWith("http://") ||
+      /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)
+    );
+  }
+
+  // Helper: baca & kompres gambar sampul artikel (maks 3 MB)
+  function processCoverImage(file) {
+    const MAX_BYTES = 3 * 1024 * 1024;
+    if (!file.type || !file.type.startsWith("image/")) {
+      return Promise.reject(new Error("File harus berupa gambar (JPG, PNG, WebP, atau GIF)."));
+    }
+    if (file.size > MAX_BYTES) {
+      return Promise.reject(new Error("Ukuran gambar melebihi batas maksimal 3 MB."));
+    }
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        // Jangan kompres GIF animasi
+        if (file.type === "image/gif") {
+          resolve(dataUrl);
+          return;
+        }
+        const img = new Image();
+        img.onerror = () => resolve(dataUrl);
+        img.onload = () => {
+          const maxW = 1280;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", 0.82));
+        };
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   // Notification helpers (berita & agenda baru)
@@ -120,23 +165,46 @@
     return "plenger_seen_notifs_" + normEmail(state.user?.email || "guest");
   }
 
-  function getSeenIds() {
+  function dismissedKey() {
+    return "plenger_dismissed_notifs_" + normEmail(state.user?.email || "guest");
+  }
+
+  function getIdSet(key) {
     try {
-      return new Set(JSON.parse(localStorage.getItem(seenKey()) || "[]"));
+      return new Set(JSON.parse(localStorage.getItem(key) || "[]"));
     } catch {
       return new Set();
     }
   }
 
+  function saveIdSet(key, set) {
+    localStorage.setItem(key, JSON.stringify(Array.from(set)));
+  }
+
+  function getSeenIds() {
+    return getIdSet(seenKey());
+  }
+
   function saveSeenIds(set) {
-    localStorage.setItem(seenKey(), JSON.stringify(Array.from(set)));
+    saveIdSet(seenKey(), set);
+  }
+
+  function getDismissedIds() {
+    return getIdSet(dismissedKey());
+  }
+
+  function saveDismissedIds(set) {
+    saveIdSet(dismissedKey(), set);
   }
 
   function buildNotifications() {
+    const dismissed = getDismissedIds();
     const items = [];
     for (const n of state.data.news || []) {
+      const key = "news:" + n.id;
+      if (dismissed.has(key)) continue;
       items.push({
-        key: "news:" + n.id,
+        key,
         type: "news",
         id: n.id,
         title: n.title,
@@ -146,8 +214,10 @@
       });
     }
     for (const ev of state.data.events || []) {
+      const key = "event:" + ev.id;
+      if (dismissed.has(key)) continue;
       items.push({
-        key: "event:" + ev.id,
+        key,
         type: "event",
         id: ev.id,
         title: ev.title,
@@ -160,18 +230,45 @@
     return items;
   }
 
-  function showToast(text, onClick) {
+  function showToast(text, onOpen, onDismiss) {
     const container = $("#toast-container");
     if (!container) return;
     const t = document.createElement("div");
     t.className = "toast";
-    t.innerHTML = `<span>${esc(text)}</span><span style="opacity:0.7;">✕</span>`;
-    t.addEventListener("click", () => {
+
+    const body = document.createElement("div");
+    body.className = "toast-body";
+    body.textContent = text;
+    body.addEventListener("click", () => {
       t.remove();
-      if (onClick) onClick();
+      if (onOpen) onOpen();
     });
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "toast-close";
+    closeBtn.setAttribute("aria-label", "Tutup notifikasi");
+    closeBtn.textContent = "✕";
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      t.remove();
+      if (onDismiss) onDismiss();
+    });
+
+    t.appendChild(body);
+    t.appendChild(closeBtn);
     container.appendChild(t);
-    setTimeout(() => t.remove(), 6000);
+    setTimeout(() => t.remove(), 8000);
+  }
+
+  function dismissNotification(key) {
+    const dismissed = getDismissedIds();
+    dismissed.add(key);
+    saveDismissedIds(dismissed);
+    const seen = getSeenIds();
+    seen.add(key);
+    saveSeenIds(seen);
+    updateNotifications(false);
   }
 
   function sendOsNotification(title, body) {
@@ -201,27 +298,34 @@
       const fresh = unread.filter((x) => !lastNotifiedIds.has(x.key));
       fresh.slice(0, 2).forEach((item) => {
         const label = item.type === "news" ? "Berita Baru" : "Agenda Baru";
-        showToast(`🔔 ${label}: ${item.title}`, () => openNotificationItem(item));
+        showToast(
+          `🔔 ${label}: ${item.title}`,
+          () => openNotificationItem(item),
+          () => dismissNotification(item.key)
+        );
         sendOsNotification(`Plenger Society — ${label}`, item.title);
       });
       fresh.forEach((x) => lastNotifiedIds.add(x.key));
     }
 
     if (!all.length) {
-      listEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Belum ada berita atau agenda.</div>`;
+      listEl.innerHTML = `<div style="padding:18px; text-align:center; color:var(--text-muted); font-size:0.86rem;">Tidak ada notifikasi.</div>`;
       return;
     }
 
     listEl.innerHTML = all.slice(0, 20).map((item) => {
       const isUnread = !seen.has(item.key);
       return `
-        <button type="button" class="notif-item ${isUnread ? "unread" : ""}" data-nkey="${esc(item.key)}">
-          <span class="notif-dot" style="opacity:${isUnread ? 1 : 0};"></span>
-          <div style="min-width:0;">
-            <strong style="display:block; font-size:0.86rem; line-height:1.3;">${esc(item.title)}</strong>
-            <small style="color:var(--text-muted); font-size:0.76rem;">${esc(item.meta)}</small>
-          </div>
-        </button>
+        <div class="notif-row ${isUnread ? "unread" : ""}">
+          <button type="button" class="notif-item" data-nkey="${esc(item.key)}">
+            <span class="notif-dot" style="opacity:${isUnread ? 1 : 0};"></span>
+            <div style="min-width:0;">
+              <strong style="display:block; font-size:0.86rem; line-height:1.3;">${esc(item.title)}</strong>
+              <small style="color:var(--text-muted); font-size:0.76rem;">${esc(item.meta)}</small>
+            </div>
+          </button>
+          <button type="button" class="notif-dismiss-btn" data-dismiss="${esc(item.key)}" title="Hapus notifikasi">✕</button>
+        </div>
       `;
     }).join("");
 
@@ -229,6 +333,13 @@
       btn.addEventListener("click", () => {
         const item = all.find((x) => x.key === btn.dataset.nkey);
         if (item) openNotificationItem(item);
+      });
+    });
+
+    listEl.querySelectorAll(".notif-dismiss-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        dismissNotification(btn.dataset.dismiss);
       });
     });
 
@@ -753,7 +864,7 @@
         </div>
         <div class="form-group">
           <label>Password ${isEdit ? "(biarkan jika tidak ingin diubah)" : ""}</label>
-          <input id="mf-pass" type="text" class="form-control" ${isEdit ? "" : "required"} value="${isEdit ? "" : "1022015"}" placeholder="${isEdit ? "Kosongkan jika tetap sama" : ""}" />
+          <input id="mf-pass" type="text" class="form-control" ${isEdit ? "" : "required"} value="${isEdit ? "" : "01022015"}" placeholder="${isEdit ? "Kosongkan jika tetap sama" : ""}" />
         </div>
         <div class="grid-2" style="gap:10px;">
           <div class="form-group">
@@ -1596,6 +1707,8 @@
   function openNewsModal(article = null) {
     if (!canManageNews()) return;
     const isEdit = !!article;
+    let currentCoverData = isSafeUrl(article?.cover_url) ? article.cover_url : "";
+
     openModal(
       isEdit ? "Edit Artikel Berita" : "Tulis Artikel Berita Baru",
       `
@@ -1608,18 +1721,21 @@
           <label>Subjudul / Ringkasan Singkat (Opsional)</label>
           <input id="nf-subtitle" class="form-control" value="${esc(article?.subtitle || "")}" placeholder="1 kalimat ringkasan artikel..." />
         </div>
-        <div class="grid-2" style="gap:10px;">
-          <div class="form-group">
-            <label>Kategori</label>
-            <select id="nf-cat" class="form-control">
-              ${["Pengumuman", "Kegiatan", "Laporan", "Artikel"]
-                .map((c) => `<option value="${c}" ${article?.category === c ? "selected" : ""}>${c}</option>`)
-                .join("")}
-            </select>
-          </div>
-          <div class="form-group">
-            <label>Link Gambar Sampul (Opsional)</label>
-            <input id="nf-cover" type="url" class="form-control" value="${esc(article?.cover_url || "")}" placeholder="https://..." />
+        <div class="form-group">
+          <label>Kategori</label>
+          <select id="nf-cat" class="form-control">
+            ${["Pengumuman", "Kegiatan", "Laporan", "Artikel"]
+              .map((c) => `<option value="${c}" ${article?.category === c ? "selected" : ""}>${c}</option>`)
+              .join("")}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Upload Gambar Sampul (Opsional, maks. 3 MB)</label>
+          <div class="cover-upload-box">
+            <input id="nf-cover-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="form-control" />
+            <small id="nf-cover-info" style="color:var(--text-muted);">Format JPG, PNG, WebP, atau GIF. Maksimal 3 MB.</small>
+            <img id="nf-cover-preview" class="cover-preview ${currentCoverData ? "" : "hidden"}" src="${esc(currentCoverData)}" alt="Preview Sampul" />
+            <button id="nf-cover-remove" type="button" class="btn btn-danger btn-sm ${currentCoverData ? "" : "hidden"}">🗑️ Hapus Gambar Sampul</button>
           </div>
         </div>
         <div class="form-group">
@@ -1630,18 +1746,56 @@
           <input id="nf-pinned" type="checkbox" ${article?.pinned ? "checked" : ""} />
           Sematkan artikel di posisi teratas
         </label>
-        <button class="btn btn-primary btn-block" type="submit">${isEdit ? "Simpan Perubahan" : "Terbitkan Artikel"}</button>
+        <button id="nf-submit-btn" class="btn btn-primary btn-block" type="submit">${isEdit ? "Simpan Perubahan" : "Terbitkan Artikel"}</button>
       </form>
       `
     );
 
+    const fileInput = $("#nf-cover-file");
+    const infoEl = $("#nf-cover-info");
+    const previewEl = $("#nf-cover-preview");
+    const removeBtn = $("#nf-cover-remove");
+
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      infoEl.style.color = "var(--text-muted)";
+      infoEl.textContent = "Memproses gambar...";
+      try {
+        currentCoverData = await processCoverImage(file);
+        previewEl.src = currentCoverData;
+        previewEl.classList.remove("hidden");
+        removeBtn.classList.remove("hidden");
+        const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+        infoEl.style.color = "var(--success)";
+        infoEl.textContent = `✅ Gambar siap diupload (${sizeMb} MB).`;
+      } catch (err) {
+        fileInput.value = "";
+        infoEl.style.color = "var(--primary-text)";
+        infoEl.textContent = "⚠️ " + err.message;
+      }
+    });
+
+    removeBtn.addEventListener("click", () => {
+      currentCoverData = "";
+      fileInput.value = "";
+      previewEl.src = "";
+      previewEl.classList.add("hidden");
+      removeBtn.classList.add("hidden");
+      infoEl.style.color = "var(--text-muted)";
+      infoEl.textContent = "Gambar sampul dihapus.";
+    });
+
     $("#news-form").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const submitBtn = $("#nf-submit-btn");
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Menyimpan...";
       const payload = {
         title: $("#nf-title").value.trim(),
         subtitle: $("#nf-subtitle").value.trim(),
         category: $("#nf-cat").value,
-        cover_url: $("#nf-cover").value.trim(),
+        cover_url: currentCoverData,
         content: $("#nf-content").value.trim(),
         pinned: $("#nf-pinned").checked,
         author: article?.author || state.user.name,
@@ -1656,16 +1810,24 @@
         renderCurrentView();
       } catch (err) {
         alert("Gagal menyimpan artikel: " + err.message);
+        submitBtn.disabled = false;
+        submitBtn.textContent = isEdit ? "Simpan Perubahan" : "Terbitkan Artikel";
       }
     });
   }
 
-  // EVENTS VIEW
+  // EVENTS VIEW (Admin, Ketua, Wakil Ketua, Bendahara, & Randika Surya Wijaya dapat mengelola)
   function renderEvents(el) {
+    const canEditEvt = canManageEvents();
     el.innerHTML = `
       <div class="section-header">
-        <h3>Agenda &amp; Kegiatan (${state.data.events.length})</h3>
-        ${canManageEvents() ? `<button id="btn-add-event" class="btn btn-primary btn-sm">+ Buat Agenda</button>` : ""}
+        <div>
+          <h3>Agenda &amp; Kegiatan (${state.data.events.length})</h3>
+          <small style="color:var(--text-muted);">
+            Pengelola: Admin, Ketua, Wakil Ketua, Bendahara, &amp; Randika Surya Wijaya
+          </small>
+        </div>
+        ${canEditEvt ? `<button id="btn-add-event" class="btn btn-primary btn-sm">+ Buat Agenda</button>` : ""}
       </div>
 
       <div class="grid-2">
@@ -1680,16 +1842,22 @@
               <h3>${esc(ev.title)}</h3>
               <p style="font-size:0.88rem; color:var(--text-muted);">📍 ${esc(ev.location)}</p>
               <p style="font-size:0.9rem;">${esc(ev.description)}</p>
-              <button class="btn ${joined ? "btn-secondary" : "btn-primary"} btn-sm btn-rsvp" data-id="${esc(ev.id)}" style="margin-top:auto;">
-                ${joined ? "✅ Terdaftar Hadir (Batalkan)" : "🙋 Konfirmasi Hadir"}
-              </button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:auto;">
+                <button class="btn ${joined ? "btn-secondary" : "btn-primary"} btn-sm btn-rsvp" data-id="${esc(ev.id)}" style="flex:1;">
+                  ${joined ? "✅ Terdaftar Hadir (Batalkan)" : "🙋 Konfirmasi Hadir"}
+                </button>
+                ${canEditEvt ? `
+                  <button class="btn btn-secondary btn-sm btn-edit-event" data-id="${esc(ev.id)}">Edit</button>
+                  <button class="btn btn-danger btn-sm btn-del-event" data-id="${esc(ev.id)}">Hapus</button>
+                ` : ""}
+              </div>
             </div>
           `;
         }).join("") : `<p style="color:var(--text-muted);">Belum ada agenda terjadwal.</p>`}
       </div>
     `;
 
-    $("#btn-add-event")?.addEventListener("click", openEventModal);
+    $("#btn-add-event")?.addEventListener("click", () => openEventModal());
     $$(".btn-rsvp").forEach((btn) => {
       btn.addEventListener("click", async () => {
         await PlengerDB.toggleRsvp(btn.dataset.id, state.user.id);
@@ -1697,46 +1865,71 @@
         renderEvents(el);
       });
     });
+    $$(".btn-edit-event").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ev = state.data.events.find((x) => String(x.id) === String(btn.dataset.id));
+        if (ev) openEventModal(ev);
+      });
+    });
+    $$(".btn-del-event").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!canManageEvents()) return;
+        if (confirm("Hapus agenda ini?")) {
+          await PlengerDB.deleteEvent(btn.dataset.id);
+          await refreshData();
+          updateNotifications(false);
+          renderEvents(el);
+        }
+      });
+    });
   }
 
-  function openEventModal() {
+  function openEventModal(evt = null) {
+    if (!canManageEvents()) return;
+    const isEdit = !!evt;
     openModal(
-      "Buat Agenda Baru",
+      isEdit ? "Edit Agenda & Event" : "Buat Agenda Baru",
       `
       <form id="event-form">
         <div class="form-group">
           <label>Nama Kegiatan</label>
-          <input id="ef-title" class="form-control" required />
+          <input id="ef-title" class="form-control" required value="${esc(evt?.title || "")}" />
         </div>
         <div class="form-group">
           <label>Tanggal</label>
-          <input id="ef-date" type="date" class="form-control" required />
+          <input id="ef-date" type="date" class="form-control" required value="${esc(evt?.event_date || todayStr())}" />
         </div>
         <div class="form-group">
           <label>Lokasi</label>
-          <input id="ef-loc" class="form-control" required placeholder="Contoh: Basecamp Plenger" />
+          <input id="ef-loc" class="form-control" required value="${esc(evt?.location || "")}" placeholder="Contoh: Basecamp Plenger" />
         </div>
         <div class="form-group">
           <label>Deskripsi</label>
-          <textarea id="ef-desc" class="form-control" rows="3" required></textarea>
+          <textarea id="ef-desc" class="form-control" rows="3" required>${esc(evt?.description || "")}</textarea>
         </div>
-        <button class="btn btn-primary btn-block" type="submit">Simpan Agenda</button>
+        <button class="btn btn-primary btn-block" type="submit">${isEdit ? "Simpan Perubahan" : "Simpan Agenda"}</button>
       </form>
       `
     );
 
     $("#event-form").addEventListener("submit", async (e) => {
       e.preventDefault();
-      await PlengerDB.addEvent({
+      const payload = {
         title: $("#ef-title").value.trim(),
         event_date: $("#ef-date").value,
         location: $("#ef-loc").value.trim(),
         description: $("#ef-desc").value.trim()
-      });
-      closeModal();
-      await refreshData();
-      updateNotifications(false);
-      renderCurrentView();
+      };
+      try {
+        if (isEdit) await PlengerDB.updateEvent(evt.id, payload);
+        else await PlengerDB.addEvent(payload);
+        closeModal();
+        await refreshData();
+        updateNotifications(false);
+        renderCurrentView();
+      } catch (err) {
+        alert("Gagal menyimpan agenda: " + err.message);
+      }
     });
   }
 
@@ -1838,42 +2031,52 @@
   });
 
   async function triggerInstallPwa() {
-    if (state.deferredInstallPrompt) {
-      state.deferredInstallPrompt.prompt();
-      await state.deferredInstallPrompt.userChoice;
-      state.deferredInstallPrompt = null;
-      $("#btn-install-pwa")?.classList.add("hidden");
-      return;
-    }
+    const cfg = window.PLENGER_CONFIG || {};
+    const desktopUrl = isSafeUrl(cfg.DESKTOP_DOWNLOAD_URL) ? cfg.DESKTOP_DOWNLOAD_URL : "";
+    const apkUrl = isSafeUrl(cfg.ANDROID_APK_URL) ? cfg.ANDROID_APK_URL : "";
+
     openModal(
-      "📲 Cara Download Web APK Plenger Society",
+      "📲 Download Aplikasi Plenger Society",
       `
       <div style="display:flex; flex-direction:column; gap:14px; font-size:0.9rem;">
+        ${(desktopUrl || apkUrl) ? `
+          <div style="padding:14px; background:var(--primary-soft); border-radius:12px; border:1px solid rgba(220,38,38,0.35); display:flex; flex-direction:column; gap:8px;">
+            <strong>⬇️ Installer Resmi Tersedia</strong>
+            ${desktopUrl ? `<a class="btn btn-primary btn-block" href="${esc(desktopUrl)}" target="_blank" rel="noopener">💻 Download Installer Windows (.msix / .exe)</a>` : ""}
+            ${apkUrl ? `<a class="btn btn-secondary btn-block" href="${esc(apkUrl)}" target="_blank" rel="noopener">🤖 Download Android APK (.apk)</a>` : ""}
+          </div>
+        ` : ""}
+
         <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
-          <strong style="display:block; margin-bottom:6px;">🤖 Android (Google Chrome)</strong>
-          <ol style="padding-left:18px; color:var(--text-muted); line-height:1.7;">
-            <li>Klik ikon titik tiga <strong>(⋮)</strong> di pojok kanan atas Chrome.</li>
-            <li>Pilih <strong>Install app / Tambahkan ke layar utama</strong>.</li>
-            <li>Tekan <strong>Install</strong> — icon Plenger Society langsung muncul seperti APK!</li>
-          </ol>
-        </div>
-        <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
-          <strong style="display:block; margin-bottom:6px;">🍎 iPhone (Safari)</strong>
-          <ol style="padding-left:18px; color:var(--text-muted); line-height:1.7;">
-            <li>Buka website ini menggunakan <strong>Safari</strong>.</li>
-            <li>Tekan tombol <strong>Share (ikon kotak &amp; panah ke atas)</strong>.</li>
-            <li>Pilih <strong>Add to Home Screen</strong> → tekan <strong>Add</strong>.</li>
-          </ol>
-        </div>
-        <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
-          <strong style="display:block; margin-bottom:6px;">💻 Laptop / PC (Chrome / Edge)</strong>
-          <p style="color:var(--text-muted); line-height:1.6;">
-            Klik ikon <strong>Install (komputer + panah)</strong> di sisi kanan address bar browser.
+          <strong style="display:block; margin-bottom:6px;">💻 Aplikasi Desktop Windows (Installer Asli)</strong>
+          <p style="color:var(--text-muted); line-height:1.6; margin-bottom:8px;">
+            Supaya menjadi <strong>aplikasi Windows betulan</strong> (file installer <code>.msix</code> / <code>.exe</code> yang masuk ke <em>Installed Apps</em> &amp; Start Menu, bukan sekadar jendela browser):
           </p>
+          <ol style="padding-left:18px; color:var(--text-muted); line-height:1.7;">
+            <li>Admin cukup buka <strong>pwabuilder.com</strong>, lalu tempel URL Vercel web ini.</li>
+            <li>Pilih <strong>Package for stores → Windows</strong> untuk mengunduh file installer asli (bisa juga pilih <strong>Android APK</strong>).</li>
+            <li>Upload file installer ke GitHub Releases / Google Drive, lalu pasang link-nya di <code>DESKTOP_DOWNLOAD_URL</code> pada <code>config.js</code> agar tombol download langsung muncul di atas!</li>
+          </ol>
+        </div>
+
+        <div style="padding:12px; background:var(--surface-2); border-radius:12px; border:1px solid var(--border);">
+          <strong style="display:block; margin-bottom:6px;">⚡ Pasang Cepat Sekarang (PWA)</strong>
+          ${state.deferredInstallPrompt
+            ? `<button id="btn-modal-pwa-install" type="button" class="btn btn-primary btn-block" style="margin-bottom:8px;">📲 Install Sekarang</button>`
+            : `<p style="color:var(--text-muted); line-height:1.6;">Di <strong>Android Chrome</strong>: tekan <strong>⋮ → Install app</strong>. Di <strong>iPhone Safari</strong>: tekan <strong>Share → Add to Home Screen</strong>. Di <strong>PC Chrome/Edge</strong>: klik ikon <strong>Install</strong> di kanan atas address bar.</p>`}
         </div>
       </div>
       `
     );
+
+    $("#btn-modal-pwa-install")?.addEventListener("click", async () => {
+      if (!state.deferredInstallPrompt) return;
+      state.deferredInstallPrompt.prompt();
+      await state.deferredInstallPrompt.userChoice;
+      state.deferredInstallPrompt = null;
+      $("#btn-install-pwa")?.classList.add("hidden");
+      closeModal();
+    });
   }
 
   $("#btn-install-pwa").addEventListener("click", triggerInstallPwa);

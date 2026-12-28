@@ -3,7 +3,7 @@
 Aplikasi web keanggotaan (PWA / Web APK) resmi untuk **25 anggota Plenger Society**.
 
 ## Fitur Utama
-- **Login Khusus 25 Akun Resmi**: Pendaftaran umum & tombol login demo dihapus. Hanya email & password terdaftar yang dapat masuk (password awal semua anggota: `1022015`, bisa diganti sendiri di menu **Kartu & Akun**).
+- **Login Khusus 25 Akun Resmi**: Pendaftaran umum & tombol login demo dihapus. Hanya email & password terdaftar yang dapat masuk (password awal semua anggota: `01022015`, bisa diganti sendiri di menu **Kartu & Akun**).
 - **Info Anggota**: Direktori lengkap berisi **Nama**, **Gmail**, **Jabatan** (`Ketua Angkatan`, `Wakil Ketua Angkatan`, `Bendahara`, `Anggota`), dan **Akses Web** (`Admin`, `Bendahara`, `Anggota`).
 - **Kas Plenger (Organisasi)**: **Hanya Bendahara** (`Muhammad Azkal Azkiya` & `Muhammad Ibnu Habibi`) yang dapat mencatat, mengedit, dan menghapus kas organisasi. Anggota lain & Admin hanya bisa melihat laporan dan Export CSV.
 - **Keuangan Pribadi**: Catat pemasukan & pengeluaran pribadi (tambah, edit, hapus, filter, Export CSV). Data tersimpan **privat per akun masing-masing**.

@@ -2,35 +2,35 @@
 // Mendukung LocalStorage (mode offline/fallback) dan Supabase Cloud Database (via config.js)
 
 (function () {
-  const STORAGE_KEY = "plenger_society_db_v2";
-  const SESSION_KEY = "plenger_society_session_v2";
+  const STORAGE_KEY = "plenger_society_db_v3";
+  const SESSION_KEY = "plenger_society_session_v3";
 
   const OFFICIAL_MEMBERS = [
-    ["PS-001", "Abiyyu Afkham", "abiyyuafkham25@tahfizhdulido.com", "1022015", "Anggota", "Wakil Ketua Angkatan"],
-    ["PS-002", "Ahmad Sayyid Tsaqif", "ahmadsayyidtsaqif25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-003", "Albar Rizki Subandi", "albarrizkisubandi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-004", "Anugrah Hauli Mubarok", "anugrahhaulimubarok25@tahfizhdulido.com", "1022015", "Admin", "Anggota"],
-    ["PS-005", "Arzaki Nawawi", "arzakinawawi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-006", "Bardan Nuran Hairafasha", "bardannuranhairafasha25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-007", "Bayu Ihsan Kamil", "bayuihsankamil25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-008", "M. Dika Prasetya", "mdikaprasetya25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-009", "Mohammad Fawaz Farazdaq", "mohammadfawazfarazdaq25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-010", "Muhamad Haikal Assidiq", "muhamadhaikalassidiq25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-011", "Muhammad Alfawwaz Jalmani", "muhammadalfawwazjalmani25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-012", "Muhammad Ataya Fikri Natanegara", "muhammadatayafikrinatanegara25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-013", "Muhammad Azkal Azkiya", "muhammadazkalazkiya25@tahfizhdulido.com", "1022015", "Bendahara", "Bendahara"],
-    ["PS-014", "Muhammad Azzam As-Syathibi", "muhammadazzam@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-015", "Muhammad Habibur Rahman", "muhammadhabiburrahman25@tahfizhdulido.com", "1022015", "Anggota", "Ketua Angkatan"],
-    ["PS-016", "Muhammad Husein Abdul Qohhar", "muhammadhuseinabdulqohhar25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-017", "Muhammad Ibnu Habibi", "muhammadibnuhabibi25@tahfizhdulido.com", "1022015", "Bendahara", "Bendahara"],
-    ["PS-018", "Muhammad Irgie Modano", "muhammadirgiemodano25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-019", "Muhammad Syahad", "muhammadsyahad25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-020", "Muhammad Wildan Al Arsyad", "muhammadwildanalarsyad25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-021", "Nazril Muhammad Ilham", "nazrilmuhammadilham25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-022", "Rafi Rayan Rusdi", "rafirayanrusdi25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-023", "Rahmat Maulana Husen", "rahmatmaulanahusen25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-024", "Rais Fardin Wahid Hasibuan", "raisfardinwahidhasibuan25@tahfizhdulido.com", "1022015", "Anggota", "Anggota"],
-    ["PS-025", "Randika Surya Wijaya", "randikasuryawijaya25@tahfizhdulido.com", "1022015", "Editor Berita", "Anggota"]
+    ["PS-001", "Abiyyu Afkham", "abiyyuafkham25@tahfizhdulido.com", "01022015", "Anggota", "Wakil Ketua Angkatan"],
+    ["PS-002", "Ahmad Sayyid Tsaqif", "ahmadsayyidtsaqif25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-003", "Albar Rizki Subandi", "albarrizkisubandi25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-004", "Anugrah Hauli Mubarok", "anugrahhaulimubarok25@tahfizhdulido.com", "01022015", "Admin", "Anggota"],
+    ["PS-005", "Arzaki Nawawi", "arzakinawawi25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-006", "Bardan Nuran Hairafasha", "bardannuranhairafasha25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-007", "Bayu Ihsan Kamil", "bayuihsankamil25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-008", "M. Dika Prasetya", "mdikaprasetya25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-009", "Mohammad Fawaz Farazdaq", "mohammadfawazfarazdaq25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-010", "Muhamad Haikal Assidiq", "muhamadhaikalassidiq25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-011", "Muhammad Alfawwaz Jalmani", "muhammadalfawwazjalmani25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-012", "Muhammad Ataya Fikri Natanegara", "muhammadatayafikrinatanegara25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-013", "Muhammad Azkal Azkiya", "muhammadazkalazkiya25@tahfizhdulido.com", "01022015", "Bendahara", "Bendahara"],
+    ["PS-014", "Muhammad Azzam As-Syathibi", "muhammadazzam@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-015", "Muhammad Habibur Rahman", "muhammadhabiburrahman25@tahfizhdulido.com", "01022015", "Anggota", "Ketua Angkatan"],
+    ["PS-016", "Muhammad Husein Abdul Qohhar", "muhammadhuseinabdulqohhar25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-017", "Muhammad Ibnu Habibi", "muhammadibnuhabibi25@tahfizhdulido.com", "01022015", "Bendahara", "Bendahara"],
+    ["PS-018", "Muhammad Irgie Modano", "muhammadirgiemodano25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-019", "Muhammad Syahad", "muhammadsyahad25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-020", "Muhammad Wildan Al Arsyad", "muhammadwildanalarsyad25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-021", "Nazril Muhammad Ilham", "nazrilmuhammadilham25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-022", "Rafi Rayan Rusdi", "rafirayanrusdi25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-023", "Rahmat Maulana Husen", "rahmatmaulanahusen25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-024", "Rais Fardin Wahid Hasibuan", "raisfardinwahidhasibuan25@tahfizhdulido.com", "01022015", "Anggota", "Anggota"],
+    ["PS-025", "Randika Surya Wijaya", "randikasuryawijaya25@tahfizhdulido.com", "01022015", "Editor Berita", "Anggota"]
   ].map(([member_code, name, email, password, role, jabatan], i) => ({
     id: "m" + (i + 1),
     member_code,
@@ -464,7 +464,32 @@
         return;
       }
       const db = loadLocal();
-      db.events.push({ id: uid("e"), attendees: [], ...evt });
+      db.events.push({ id: uid("e"), attendees: [], created_at: new Date().toISOString(), ...evt });
+      saveLocal(db);
+    },
+
+    async updateEvent(id, evt) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb.from("events").update(evt).eq("id", id);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      const idx = db.events.findIndex((e) => e.id === id);
+      if (idx >= 0) db.events[idx] = { ...db.events[idx], ...evt };
+      saveLocal(db);
+    },
+
+    async deleteEvent(id) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error } = await sb.from("events").delete().eq("id", id);
+        if (error) throw new Error(error.message);
+        return;
+      }
+      const db = loadLocal();
+      db.events = db.events.filter((e) => e.id !== id);
       saveLocal(db);
     },
 
