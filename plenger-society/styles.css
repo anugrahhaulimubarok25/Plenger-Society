@@ -420,7 +420,7 @@ body.light .auth-download-card {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding-bottom: 80px;
+  padding-bottom: 96px;
 }
 
 .topbar {
@@ -1032,7 +1032,63 @@ th {
   line-height: 1;
 }
 
-/* Mobile Bottom Nav */
+/* Dashboard Pair Grids (Always 2 Columns Side-by-Side on Mobile too) */
+.pair-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pair-grid .card {
+  padding: 16px 14px;
+}
+
+.pair-grid .stat-value {
+  font-size: clamp(1.05rem, 4.2vw, 1.45rem);
+  word-break: break-word;
+}
+
+/* Dashboard Quick Menu (Pribadi, Al-Qur'an, Berita) */
+.quick-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.quick-menu-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--primary);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.88rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+}
+
+.quick-menu-btn:hover,
+.quick-menu-btn:active {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+
+.quick-menu-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+/* Mobile Bottom Nav (5 menu utama, besar & jelas) */
 .mobile-nav {
   display: none;
   position: fixed;
@@ -1041,33 +1097,34 @@ th {
   right: 0;
   background: var(--surface);
   border-top: 1px solid var(--border);
+  box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
   z-index: 30;
-  padding: 6px 8px;
+  padding: 8px 6px max(10px, env(safe-area-inset-bottom));
+  grid-template-columns: repeat(5, 1fr);
   gap: 4px;
-  overflow-x: auto;
-  justify-content: flex-start;
-  scrollbar-width: none;
-}
-
-.mobile-nav::-webkit-scrollbar {
-  display: none;
 }
 
 .mobile-nav-btn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  gap: 4px;
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  padding: 6px 10px;
-  border-radius: 8px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 8px 4px;
+  border-radius: 12px;
   cursor: pointer;
-  flex: 0 0 auto;
-  min-width: 62px;
+  min-height: 56px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.mobile-nav-btn span {
+  font-size: 1.35rem;
+  line-height: 1;
 }
 
 .mobile-nav-btn.active {
@@ -1186,7 +1243,7 @@ th {
     display: none;
   }
   .mobile-nav {
-    display: flex;
+    display: grid;
   }
   .content {
     padding: 16px;

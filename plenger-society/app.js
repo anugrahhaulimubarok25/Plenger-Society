@@ -556,6 +556,42 @@
     $("#sidebar-role").textContent = `${state.user.jabatan}${roleTag}`;
   }
 
+  function maybePromptNotificationPermission() {
+    if (!state.user || !("Notification" in window)) return;
+    if (Notification.permission !== "default") return;
+    const flagKey = "plenger_notif_prompted_" + normEmail(state.user.email);
+    if (localStorage.getItem(flagKey)) return;
+
+    openModal(
+      "🔔 Aktifkan Notifikasi Plenger Society?",
+      `
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <p style="font-size:0.94rem; line-height:1.6;">
+          Dapatkan kabar langsung apabila ada <strong>berita organisasi</strong> dan <strong>agenda baru</strong> dari Plenger Society.
+        </p>
+        <div style="display:flex; gap:10px; flex-wrap:wrap;">
+          <button id="btn-notif-allow" type="button" class="btn btn-primary" style="flex:1;">🔔 Izinkan Notifikasi</button>
+          <button id="btn-notif-later" type="button" class="btn btn-secondary" style="flex:1;">Nanti Saja</button>
+        </div>
+      </div>
+      `
+    );
+
+    $("#btn-notif-allow")?.addEventListener("click", async () => {
+      localStorage.setItem(flagKey, "1");
+      closeModal();
+      try {
+        await Notification.requestPermission();
+      } catch {}
+      updateNotifications(false);
+    });
+
+    $("#btn-notif-later")?.addEventListener("click", () => {
+      localStorage.setItem(flagKey, "1");
+      closeModal();
+    });
+  }
+
   async function enterApp() {
     $("#auth-screen").classList.add("hidden");
     $("#app-shell").classList.remove("hidden");
@@ -569,6 +605,7 @@
     updateNotifications(true);
     startNotifPolling();
     setView("dashboard");
+    setTimeout(maybePromptNotificationPermission, 400);
   }
 
   // Finance summary helper
@@ -674,52 +711,50 @@
     const myMurojaah = myLogs.filter((x) => x.log_type === "Murojaah").reduce((s, x) => s + Number(x.pages || 0), 0);
     const top3 = computeLeaderboard("all", "all").slice(0, 3);
     const latestNews = state.data.news.slice(0, 3);
+    const nextEvents = state.data.events.slice(0, 3);
 
     el.innerHTML = `
       ${missingTablesBanner()}
-      <div class="stats-grid">
-        <div class="card stat-card">
-          <span class="stat-label">Saldo Kas Plenger</span>
-          <span class="stat-value" style="color:var(--primary)">${formatRp(kas.balance)}</span>
-          <span class="stat-sub">${state.data.members.length} anggota terdaftar</span>
+
+      <!-- 1. Top Peringkat Tadarus & Murojaah (Paling Atas) -->
+      <div class="card" style="margin-bottom:16px;">
+        <div class="section-header">
+          <h3>🏆 Top 3 Tadarus &amp; Murojaah</h3>
+          <button class="btn btn-secondary btn-sm" id="dash-go-rank">Lihat Semua</button>
         </div>
-        <div class="card stat-card">
-          <span class="stat-label">Saldo Pribadi Saya</span>
-          <span class="stat-value">${formatRp(pribadi.balance)}</span>
-          <span class="stat-sub">Privat • hanya terlihat oleh Anda</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Tadarus &amp; Murojaah Saya</span>
-          <span class="stat-value" style="color:var(--accent)">${myTadarus + myMurojaah} hal</span>
-          <span class="stat-sub">${myTadarus} tadarus • ${myMurojaah} murojaah</span>
-        </div>
-        <div class="card stat-card">
-          <span class="stat-label">Akun &amp; Akses Anda</span>
-          <span class="stat-value" style="font-size:1.15rem;">${esc(state.user.jabatan)}</span>
-          <span class="stat-sub">Akses Web: ${esc(state.user.role)}</span>
+        <div class="rank-list">
+          ${top3.map((r, i) => `
+            <div class="rank-item ${r.email === normEmail(state.user.email) ? "me" : ""}">
+              <div class="rank-pos">${rankMedal(i, r.score)}</div>
+              <div class="rank-main">
+                <strong>${esc(r.name)}</strong>
+                <small>${r.tadarus} tadarus • ${r.murojaah} murojaah</small>
+              </div>
+              <div class="rank-score">
+                <strong>${r.score} hal</strong>
+                <small>${formatJuz(r.score)}</small>
+              </div>
+            </div>
+          `).join("")}
         </div>
       </div>
 
-      <div class="grid-2">
+      <!-- 2. Agenda & Berita Terbaru -->
+      <div class="grid-2" style="margin-bottom:16px;">
         <div class="card">
           <div class="section-header">
-            <h3>🏆 Top 3 Tadarus &amp; Murojaah</h3>
-            <button class="btn btn-secondary btn-sm" id="dash-go-rank">Lihat Peringkat</button>
+            <h3>📅 Agenda Terdekat</h3>
+            <button class="btn btn-secondary btn-sm" id="dash-go-events">Lihat Semua</button>
           </div>
-          <div class="rank-list">
-            ${top3.map((r, i) => `
-              <div class="rank-item ${r.email === normEmail(state.user.email) ? "me" : ""}">
-                <div class="rank-pos">${rankMedal(i, r.score)}</div>
-                <div class="rank-main">
-                  <strong>${esc(r.name)}</strong>
-                  <small>${r.tadarus} tadarus • ${r.murojaah} murojaah</small>
-                </div>
-                <div class="rank-score">
-                  <strong>${r.score} hal</strong>
-                  <small>${formatJuz(r.score)}</small>
-                </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${nextEvents.length ? nextEvents.map((ev) => `
+              <div style="padding:12px; background:var(--surface-2); border-radius:10px; border:1px solid var(--border);">
+                <strong style="display:block;">${esc(ev.title)}</strong>
+                <small style="color:var(--text-muted); display:block; margin-top:4px;">
+                  📅 ${esc(ev.event_date)} • 📍 ${esc(ev.location)}
+                </small>
               </div>
-            `).join("")}
+            `).join("") : "<p style='color:var(--text-muted); font-size:0.9rem;'>Belum ada agenda terjadwal.</p>"}
           </div>
         </div>
 
@@ -737,8 +772,52 @@
                 </div>
                 <strong style="display:block; font-size:0.95rem;">${esc(n.title)}</strong>
               </div>
-            `).join("") : "<p style='color:var(--text-muted)'>Belum ada berita organisasi.</p>"}
+            `).join("") : "<p style='color:var(--text-muted); font-size:0.9rem;'>Belum ada berita organisasi.</p>"}
           </div>
+        </div>
+      </div>
+
+      <!-- 3. Menu Cepat (Pindahan dari menu bar bawah: Pribadi, Al-Qur'an, Berita) -->
+      <div class="quick-menu-grid">
+        <button type="button" class="quick-menu-btn" id="dash-open-personal">
+          <span class="quick-menu-icon">💼</span>
+          <span>Pribadi</span>
+        </button>
+        <button type="button" class="quick-menu-btn" id="dash-open-quran">
+          <span class="quick-menu-icon">📖</span>
+          <span>Al-Qur'an</span>
+        </button>
+        <button type="button" class="quick-menu-btn" id="dash-open-news">
+          <span class="quick-menu-icon">📰</span>
+          <span>Berita</span>
+        </button>
+      </div>
+
+      <!-- 4. Saldo Kas Plenger & Saldo Pribadi (Kiri & Kanan) -->
+      <div class="pair-grid">
+        <div class="card stat-card" style="cursor:pointer;" id="dash-card-kas">
+          <span class="stat-label">Saldo Kas Plenger</span>
+          <span class="stat-value" style="color:var(--success)">${formatRp(kas.balance)}</span>
+          <span class="stat-sub">${state.data.members.length} anggota</span>
+        </div>
+        <div class="card stat-card" style="cursor:pointer;" id="dash-card-pribadi">
+          <span class="stat-label">Saldo Pribadi</span>
+          <span class="stat-value">${formatRp(pribadi.balance)}</span>
+          <span class="stat-sub">Privat akun Anda</span>
+        </div>
+      </div>
+
+      <!-- 5. Tadarus & Murojaah Saya (Kiri & Kanan) -->
+      <div class="pair-grid">
+        <div class="card stat-card" style="cursor:pointer;" id="dash-card-tadarus">
+          <span class="stat-label">📖 Tadarus Saya</span>
+          <span class="stat-value" style="color:var(--primary-text)">${myTadarus} hal</span>
+          <span class="stat-sub">≈ ${formatJuz(myTadarus)}</span>
+        </div>
+        <div class="card stat-card" style="cursor:pointer;" id="dash-card-murojaah">
+          <span class="stat-label">🔁 Murojaah Saya</span>
+          <span class="stat-value" style="color:var(--accent)">${myMurojaah} hal</span>
+          <span class="stat-sub">≈ ${formatJuz(myMurojaah)}</span>
         </div>
       </div>
     `;
@@ -747,7 +826,26 @@
       state.quranTab = "rank";
       setView("quran");
     });
+    $("#dash-go-events")?.addEventListener("click", () => setView("events"));
     $("#dash-go-news")?.addEventListener("click", () => setView("news"));
+    $("#dash-open-personal")?.addEventListener("click", () => setView("personal-finance"));
+    $("#dash-open-quran")?.addEventListener("click", () => {
+      state.quranTab = "log";
+      setView("quran");
+    });
+    $("#dash-open-news")?.addEventListener("click", () => setView("news"));
+    $("#dash-card-kas")?.addEventListener("click", () => setView("finance"));
+    $("#dash-card-pribadi")?.addEventListener("click", () => setView("personal-finance"));
+    $("#dash-card-tadarus")?.addEventListener("click", () => {
+      state.quranTab = "log";
+      state.quranTypeFilter = "Tadarus";
+      setView("quran");
+    });
+    $("#dash-card-murojaah")?.addEventListener("click", () => {
+      state.quranTab = "log";
+      state.quranTypeFilter = "Murojaah";
+      setView("quran");
+    });
   }
 
   // MEMBERS VIEW
